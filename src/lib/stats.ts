@@ -1,0 +1,282 @@
+import type { Interaction, RawData, Ranked, Stats } from './types';
+
+/** Years that have any activity, newest first. */
+export function availableYears(d: RawData): number[] {
+  const years = new Set<number>();
+  const add = (t: number) => t > 0 && years.add(new Date(t).getFullYear());
+  for (const th of d.threads) for (const m of th.msgs) if (m.me) add(m.t);
+  for (const list of [d.likes, d.comments, d.saved]) for (const i of list) add(i.t);
+  for (const list of [d.posts, d.stories, d.reels]) for (const t of list) add(t);
+  return [...years].sort((a, b) => b - a);
+}
+
+/** Last calendar year when it has data; otherwise the most recent year that does. */
+export function defaultYear(years: number[], now = new Date()): number {
+  const last = now.getFullYear() - 1;
+  if (years.includes(last)) return last;
+  return years[0] ?? last;
+}
+
+function top(counts: Map<string, number>): Ranked | undefined {
+  let best: Ranked | undefined;
+  for (const [name, count] of counts) if (!best || count > best.count) best = { name, count };
+  return best;
+}
+
+function topN(counts: Map<string, number>, n: number): Ranked[] {
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([name, count]) => ({ name, count }));
+}
+
+function countBy<T>(items: T[], key: (x: T) => string | undefined): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const x of items) {
+    const k = key(x);
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+const EMOJI = /\p{Extended_Pictographic}/gu;
+const WORD = /[\p{L}][\p{L}'’]+/gu;
+
+// Common words in the languages we expect most, so favourite words say something.
+const STOPWORDS = new Set(
+  (
+    'the and you that for but not are was this with have what just like its it’s it\'s your yes yeah lol haha hahaha ' +
+    'all can get got out now too how when who why she her him his they them then there their our was were will would ' +
+    'one about from been did does dont don\'t don’t i\'m i’m im youre you\'re you’re thats that\'s that’s okay haha hahah ' +
+    'also some more much very really here need know think going want see say said let let\'s let’s cause because ' +
+    'que los las del por para con una uno pero como más mas muy esta este esto eso está están ' +
+    'sí también todo todos hay jaja jajaja jajajaja porque cuando donde quien ser estar tengo tiene bien ' +
+    'und der die das ist nicht ich mit auf den ein eine sie aber auch noch'
+  ).split(/\s+/),
+);
+
+const isMine = (t: number, year: number) => new Date(t).getFullYear() === year;
+
+export function computeStats(d: RawData, year: number): Stats {
+  const inYear = (t: number) => t > 0 && isMine(t, year);
+  const yearOf = (list: Interaction[]) => list.filter((i) => inYear(i.t));
+
+  const likes = yearOf(d.likes);
+  const comments = yearOf(d.comments);
+  const saved = yearOf(d.saved);
+  const posts = d.posts.filter(inYear);
+  const stories = d.stories.filter(inYear);
+  const reels = d.reels.filter(inYear);
+
+  // Messages
+  let dmsSent = 0;
+  let dmsReceived = 0;
+  const people: (Ranked & { sent: number })[] = [];
+  const sharesTo = new Map<string, number>();
+  const sharesFrom = new Map<string, number>();
+  const replyGaps: number[] = [];
+  let fastest: { name: string; medianMinutes: number } | undefined;
+  const myTexts: string[] = [];
+  const activity: number[] = [];
+
+  for (const th of d.threads) {
+    let sent = 0;
+    let total = 0;
+    const gaps: number[] = [];
+    let prev: { t: number; me: boolean } | undefined;
+    for (const m of th.msgs) {
+      if (!inYear(m.t)) {
+        prev = undefined;
+        continue;
+      }
+      total++;
+      if (m.me) {
+        sent++;
+        activity.push(m.t);
+        if (m.text) myTexts.push(m.text);
+        if (m.share) sharesTo.set(th.title, (sharesTo.get(th.title) ?? 0) + 1);
+        if (!th.group && prev && !prev.me) {
+          const gap = (m.t - prev.t) / 60000;
+          if (gap >= 0 && gap < 12 * 60) gaps.push(gap);
+        }
+      } else if (m.share) {
+        sharesFrom.set(th.title, (sharesFrom.get(th.title) ?? 0) + 1);
+      }
+      prev = m;
+    }
+    dmsSent += sent;
+    dmsReceived += total - sent;
+    if (total) people.push({ name: th.title, count: total, sent });
+    replyGaps.push(...gaps);
+    const med = median(gaps);
+    if (gaps.length >= 15 && med !== null && (!fastest || med < fastest.medianMinutes)) {
+      fastest = { name: th.title, medianMinutes: med };
+    }
+  }
+  people.sort((a, b) => b.count - a.count);
+
+  // When are you active: your own messages, likes and comments
+  for (const i of likes) activity.push(i.t);
+  for (const i of comments) activity.push(i.t);
+  const hours = new Array<number>(24).fill(0);
+  const weekdays = new Array<number>(7).fill(0);
+  const dates = new Map<string, number>();
+  for (const t of activity) {
+    const dt = new Date(t);
+    hours[dt.getHours()]++;
+    weekdays[dt.getDay()]++;
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    dates.set(key, (dates.get(key) ?? 0) + 1);
+  }
+  const peakHour = hours.indexOf(Math.max(...hours));
+  const night = [22, 23, 0, 1, 2, 3, 4].reduce((s, h) => s + hours[h], 0);
+  const busiest = top(dates);
+
+  // Words and emoji you typed
+  const emoji = new Map<string, number>();
+  const words = new Map<string, number>();
+  for (const text of [...myTexts, ...comments.map((c) => c.text ?? '')]) {
+    for (const e of text.match(EMOJI) ?? []) emoji.set(e, (emoji.get(e) ?? 0) + 1);
+    if (/https?:\/\//.test(text)) continue;
+    for (const w of text.toLowerCase().match(WORD) ?? []) {
+      if (w.length < 3 || STOPWORDS.has(w)) continue;
+      words.set(w, (words.get(w) ?? 0) + 1);
+    }
+  }
+
+  // What you made
+  const months = new Array<number>(12).fill(0);
+  for (const t of [...posts, ...stories, ...reels]) months[new Date(t).getMonth()]++;
+  const madeTotal = posts.length + stories.length + reels.length;
+
+  // Your circle
+  const followerNames = new Set(d.followers.map((f) => f.owner).filter(Boolean));
+  const mutuals = d.following.filter((f) => f.owner && followerNames.has(f.owner)).length;
+
+  const daysInYear = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
+  const now = new Date();
+  const daysSoFar =
+    year === now.getFullYear() ? Math.max(1, Math.ceil((now.getTime() - new Date(year, 0, 1).getTime()) / 86400000)) : daysInYear;
+
+  const stats: Stats = {
+    year,
+    username: d.username,
+    name: d.name,
+    totals: {
+      likes: likes.length,
+      comments: comments.length,
+      dmsSent,
+      dmsReceived,
+      posts: posts.length,
+      stories: stories.length,
+      reels: reels.length,
+      saved: saved.length,
+      sharesSent: [...sharesTo.values()].reduce((a, b) => a + b, 0),
+    },
+    topPeople: people.slice(0, 5),
+    shares: {
+      sent: [...sharesTo.values()].reduce((a, b) => a + b, 0),
+      topTo: top(sharesTo),
+      topFrom: top(sharesFrom),
+    },
+    reply: { medianMinutes: median(replyGaps), samples: replyGaps.length, fastest },
+    clock: {
+      hours,
+      total: activity.length,
+      peakHour,
+      nightShare: activity.length ? night / activity.length : 0,
+      busiestWeekday: weekdays.indexOf(Math.max(...weekdays)),
+      busiestDate: busiest ? { date: busiest.name, count: busiest.count } : undefined,
+    },
+    likes: { total: likes.length, top: top(countBy(likes, (l) => l.owner)), perDay: likes.length / daysSoFar },
+    comments: { total: comments.length, top: top(countBy(comments, (c) => c.owner)) },
+    words: { emoji: topN(emoji, 5), words: topN(words, 5) },
+    made: {
+      posts: posts.length,
+      stories: stories.length,
+      reels: reels.length,
+      bestMonth: madeTotal ? months.indexOf(Math.max(...months)) : null,
+      months,
+    },
+    saved: { total: saved.length, top: top(countBy(saved, (s) => s.owner)) },
+    circle: {
+      newFollowers: d.followers.filter((f) => inYear(f.t)).length,
+      newFollowing: d.following.filter((f) => inYear(f.t)).length,
+      followers: d.followers.length,
+      following: d.following.length,
+      mutuals,
+    },
+    ads: { advertisers: d.advertisers, topics: d.adTopics.slice(0, 6) },
+    archetype: { name: '', blurb: '', tags: [] },
+  };
+  stats.archetype = archetype(stats);
+  return stats;
+}
+
+/** A playful persona. Each candidate scores how far past its threshold you are. */
+export function archetype(s: Stats): Stats['archetype'] {
+  const t = s.totals;
+  const made = t.posts + t.reels;
+  const candidates: { name: string; score: number; blurb: string }[] = [
+    {
+      name: 'The Group-chat CEO',
+      score: t.dmsSent / 3000 + (made < 30 ? 0.3 : 0),
+      blurb: `You post rarely but you run the DMs: ${fmt(t.dmsSent)} messages sent.`,
+    },
+    {
+      name: 'The Reel Dealer',
+      score: t.sharesSent / 250,
+      blurb: `${fmt(t.sharesSent)} posts and reels forwarded. Your friends' feeds are mostly you.`,
+    },
+    {
+      name: 'The Silent Scroller',
+      score: t.likes / 5000 + (made + t.stories < 20 ? 0.3 : 0),
+      blurb: `${fmt(t.likes)} likes, barely a post. You see everything and say nothing.`,
+    },
+    {
+      name: 'The Storyteller',
+      score: t.stories / 150,
+      blurb: `${fmt(t.stories)} stories. Your followers know what you had for lunch.`,
+    },
+    {
+      name: 'The Curator',
+      score: t.saved / 250,
+      blurb: `${fmt(t.saved)} posts saved for later. Later is a big day for you.`,
+    },
+    {
+      name: 'The Hype Machine',
+      score: t.comments / 300,
+      blurb: `${fmt(t.comments)} comments. Every comment section is better with you in it.`,
+    },
+    {
+      name: 'The Main Character',
+      score: made / 40,
+      blurb: `${fmt(made)} posts and reels. The grid is your stage.`,
+    },
+  ];
+  let best = candidates.sort((a, b) => b.score - a.score)[0];
+  if (best.score < 0.25) {
+    best = { name: 'The Casual Cruiser', score: 0, blurb: 'In, out, no drama. Instagram is a hobby, not a lifestyle.' };
+  }
+
+  const tags: string[] = [];
+  if (s.clock.nightShare > 0.3) tags.push('Night owl');
+  else if (s.clock.peakHour >= 5 && s.clock.peakHour <= 9) tags.push('Early bird');
+  if (s.reply.medianMinutes !== null && s.reply.samples >= 20 && s.reply.medianMinutes < 5) tags.push('Speed replier');
+  if (t.sharesSent > 100 && best.name !== 'The Reel Dealer') tags.push('Reel dealer');
+  if (t.likes > 3000 && best.name !== 'The Silent Scroller') tags.push('Double-tapper');
+  if (t.stories > 100 && best.name !== 'The Storyteller') tags.push('Story regular');
+  if (t.dmsSent > 2000 && best.name !== 'The Group-chat CEO') tags.push('Chatterbox');
+  return { name: best.name, blurb: best.blurb, tags: tags.slice(0, 3) };
+}
+
+export function fmt(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}

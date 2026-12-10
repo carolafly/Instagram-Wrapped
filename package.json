@@ -1,0 +1,28 @@
+{
+  "name": "gram-recap",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A swipeable recap of your year on Instagram, built from your data export. Runs entirely in your browser.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@zip.js/zip.js": "^2.25.1"
+  }
+}
