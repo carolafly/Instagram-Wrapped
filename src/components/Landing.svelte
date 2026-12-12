@@ -7,6 +7,7 @@
   let { onstart, error }: { onstart: (input: ExportInput) => void; error: string | null } = $props();
 
   let dragging = $state(false);
+  let guideOpen = $state(false);
   let localError = $state<string | null>(null);
   const shownError = $derived(localError ?? error);
 
@@ -60,22 +61,30 @@
       {/if}
 
       <div class="actions">
-        <button class="btn btn-ghost" onclick={() => onstart({ kind: 'sample' })}>Try it with sample data</button>
+        <button class="btn btn-ghost" onclick={() => onstart({ kind: 'sample' })}>Try with sample data</button>
         <label class="btn btn-ghost folder">
-          Choose an unzipped folder
+          Choose unzipped folder
           <input class="sr-only" type="file" webkitdirectory multiple onchange={(e) => pick(e.currentTarget.files)} />
         </label>
+        <button
+          class="btn btn-ghost"
+          aria-expanded={guideOpen}
+          aria-controls="export-guide"
+          onclick={() => (guideOpen = !guideOpen)}
+        >
+          How to get your export
+          <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
       </div>
 
-      <details class="guide">
-        <summary>How do I get my export?</summary>
+      <div id="export-guide" class="guide" hidden={!guideOpen}>
         <ol>
           <li>In the Instagram app, open your profile, then <b>Menu → Accounts Center → Your information and permissions → Download your information</b>.</li>
           <li>Choose <b>Download or transfer information</b>, pick your Instagram account, then <b>All available information</b> (or just the parts you want).</li>
           <li>Choose <b>Download to device</b>. Set <b>Date range: All time</b>, <b>Format: JSON</b> (HTML won’t work) and <b>Media quality: Low</b> to keep it small.</li>
           <li>Meta emails you when it’s ready, which can take a few hours or more. Download the zip and drop it here. You don’t need to unzip it.</li>
         </ol>
-      </details>
+      </div>
     </div>
   </section>
 
@@ -184,11 +193,38 @@
     font-size: 14px;
     color: var(--muted);
   }
+  /* Three matching pills in one row; stacked full width on phones. */
   .actions {
-    display: flex;
-    flex-wrap: wrap;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
-    justify-content: center;
+  }
+  @media (max-width: 600px) {
+    .actions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .actions .btn {
+    width: 100%;
+    padding: 0 14px;
+    font-size: 15px;
+    white-space: nowrap;
+    background: rgba(13, 14, 11, 0.55);
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+  }
+  .actions .btn:hover,
+  .actions .btn[aria-expanded='true'] {
+    background: rgba(212, 242, 107, 0.12);
+    border-color: color-mix(in srgb, var(--lime) 55%, transparent);
+  }
+  .chevron {
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+  [aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
   }
   .folder:focus-within {
     outline: 2px solid var(--lime);
@@ -216,40 +252,15 @@
     text-align: left;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 20px;
-    padding: 4px 22px;
+    padding: 6px 22px 16px;
     background: rgba(13, 14, 11, 0.55);
     backdrop-filter: blur(6px);
   }
-  summary {
-    cursor: pointer;
-    font-weight: 700;
-    font-size: 17px;
-    min-height: 48px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    list-style: none;
-  }
-  summary::-webkit-details-marker {
+  .guide[hidden] {
     display: none;
   }
-  summary::before {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(-45deg);
-    transition: transform 0.15s ease;
-  }
-  .guide[open] summary::before {
-    transform: rotate(45deg);
-  }
-  .guide[open] {
-    padding-bottom: 16px;
-  }
   ol {
-    margin: 16px 0 4px;
+    margin: 12px 0 0;
     padding-left: 22px;
     display: flex;
     flex-direction: column;
