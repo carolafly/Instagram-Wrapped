@@ -14,6 +14,21 @@
   let stats = $state<Stats | null>(null);
   let recap: Recap | null = null;
 
+  /*
+   * Demo links: #demo plays the sample recap. #demo/5 opens it paused on
+   * slide 5 (counting from 0), which is handy for screenshots.
+   */
+  let startAt = $state(0);
+  let autoplay = $state(true);
+  function openDemoFromHash() {
+    const demo = location.hash.match(/^#demo(?:\/(\d+))?$/);
+    if (!demo) return;
+    startAt = demo[1] ? Number(demo[1]) : 0;
+    autoplay = !demo[1];
+    start({ kind: 'sample' });
+  }
+  openDemoFromHash();
+
   async function start(input: ExportInput) {
     recap?.dispose();
     recap = new Recap();
@@ -43,13 +58,16 @@
     stats = null;
     years = [];
     view = 'landing';
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   }
 </script>
+
+<svelte:window onhashchange={openDemoFromHash} />
 
 {#if view === 'landing'}
   <Landing onstart={start} {error} />
 {:else if view === 'loading'}
   <Loading {...progress} />
 {:else if view === 'story' && stats}
-  <Story {stats} {years} onyear={pickYear} onrestart={restart} />
+  <Story {stats} {years} onyear={pickYear} onrestart={restart} {startAt} {autoplay} />
 {/if}

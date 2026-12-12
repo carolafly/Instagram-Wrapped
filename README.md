@@ -2,6 +2,12 @@
 
 What have you been up to on Instagram this year? Drop in your Instagram data export and get a swipeable, story-style recap of your year: your #1 person, who you send reels to, your reply speed, your night-owl hours, your likes, comments, words and emoji, and your Instagram personality. At the end you get a shareable 9:16 image.
 
+**[Open Gram Recap](https://carolafly.github.io/Instagram-Wrapped/)** · [Watch the demo](https://carolafly.github.io/Instagram-Wrapped/#demo) (made-up sample data)
+
+[![Four slides from a sample recap: your #1 person, the hour you're most active, your Instagram personality, and the share image](docs/screenshots.jpg)](https://carolafly.github.io/Instagram-Wrapped/#demo)
+
+<sub>The screenshots use generated sample data. The people and accounts in them are fictional.</sub>
+
 Not affiliated with, endorsed by or connected to Instagram or Meta.
 
 ## Privacy
@@ -36,7 +42,7 @@ npm run build    # production build in dist/, with the Content-Security-Policy
 npm run preview  # serve the production build
 ```
 
-**Try it with sample data** runs a generated, made-up export through the same code path, so you never need a real export to develop. Please don't commit real exports. The `.gitignore` ignores `*.zip` and `instagram-*/` folders.
+**Try it with sample data** runs a generated, made-up export through the same code path, so you never need a real export to develop. A link ending in `#demo` starts the sample right away. `#demo/6` opens it paused on slide 6 (counting from 0), which is useful for screenshots. Please don't commit real exports. The `.gitignore` ignores `*.zip` and `instagram-*/` folders.
 
 ### How it's built
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Aura from './Aura.svelte';
   import Count from './Count.svelte';
   import ShareCard from './ShareCard.svelte';
@@ -12,14 +13,23 @@
     years,
     onyear,
     onrestart,
-  }: { stats: Stats; years: number[]; onyear: (y: number) => void; onrestart: () => void } = $props();
+    startAt = 0,
+    autoplay = true,
+  }: {
+    stats: Stats;
+    years: number[];
+    onyear: (y: number) => void;
+    onrestart: () => void;
+    startAt?: number;
+    autoplay?: boolean;
+  } = $props();
 
   const DURATION = 8000;
 
   const slides = $derived(buildSlides(stats));
-  let index = $state(0);
+  let index = $state(untrack(() => startAt));
   let elapsed = $state(0);
-  let paused = $state(false);
+  let paused = $state(untrack(() => !autoplay));
   let holding = $state(false);
 
   const slide = $derived(slides[Math.min(index, slides.length - 1)]);
@@ -28,8 +38,10 @@
   const isLast = $derived(index >= slides.length - 1);
 
   // A new year starts the story again.
+  let shownYear = untrack(() => stats.year);
   $effect(() => {
-    void stats.year;
+    if (stats.year === shownYear) return;
+    shownYear = stats.year;
     index = 0;
     elapsed = 0;
   });
