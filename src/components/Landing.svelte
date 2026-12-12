@@ -61,18 +61,14 @@
       {/if}
 
       <div class="actions">
-        <button class="btn btn-ghost" onclick={() => onstart({ kind: 'sample' })}>Try with sample data</button>
-        <label class="btn btn-ghost folder">
-          Choose unzipped folder
-          <input class="sr-only" type="file" webkitdirectory multiple onchange={(e) => pick(e.currentTarget.files)} />
-        </label>
+        <button class="btn btn-ghost" onclick={() => onstart({ kind: 'sample' })}>Try it with sample data</button>
         <button
           class="btn btn-ghost"
           aria-expanded={guideOpen}
           aria-controls="export-guide"
           onclick={() => (guideOpen = !guideOpen)}
         >
-          How to get your export
+          How do I get my export?
           <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </button>
       </div>
@@ -193,22 +189,23 @@
     font-size: 14px;
     color: var(--muted);
   }
-  /* Three matching pills in one row; stacked full width on phones. */
+  /* Two matching pills, side by side, each half the drop area; stacked on phones. */
   .actions {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
-  @media (max-width: 600px) {
+  @media (max-width: 520px) {
     .actions {
       grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
     }
   }
   .actions .btn {
     width: 100%;
-    padding: 0 14px;
-    font-size: 15px;
+    padding: 0 18px;
+    font-size: 16px;
     white-space: nowrap;
     background: rgba(13, 14, 11, 0.55);
     backdrop-filter: blur(6px);
@@ -225,10 +222,6 @@
   }
   [aria-expanded='true'] .chevron {
     transform: rotate(180deg);
-  }
-  .folder:focus-within {
-    outline: 2px solid var(--lime);
-    outline-offset: 3px;
   }
   .error {
     margin: 0;
