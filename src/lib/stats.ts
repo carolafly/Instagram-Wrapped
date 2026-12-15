@@ -1,5 +1,5 @@
 import type { Interaction, RawData, Ranked, Stats } from './types';
-import { computeVibe } from './vibe';
+import { computeVibe, themesOf } from './vibe';
 
 /** Years that have any activity, newest first. */
 export function availableYears(d: RawData): number[] {
@@ -221,12 +221,45 @@ export function computeStats(d: RawData, year: number): Stats {
       following: d.following.length,
       mutuals,
     },
+    storyCrush: storyCrush(yearOf(d.storyLikes), yearOf(d.storiesViewed)),
+    soundtrack: {
+      total: d.music.filter((m) => inYear(m.t)).length,
+      songs: d.music
+        .filter((m) => inYear(m.t))
+        .sort((a, b) => b.t - a.t)
+        .slice(0, 5)
+        .map(({ title, artist }) => ({ title, artist })),
+    },
+    reposts: repostStats(yearOf(d.reposts)),
     ads: { advertisers: d.advertisers },
     vibe: computeVibe(d),
     archetype: { name: '', blurb: '', tags: [] },
   };
   stats.archetype = archetype(stats);
   return stats;
+}
+
+function storyCrush(likes: Interaction[], views: Interaction[]): Stats['storyCrush'] {
+  const days = views.length ? new Set(views.map((v) => new Date(v.t).toDateString())).size : 0;
+  return {
+    likes: likes.length,
+    top: topN(countBy(likes, (l) => l.owner), 3),
+    viewed: views.length,
+    topViewed: top(countBy(views, (v) => v.owner)),
+    viewDays: days,
+  };
+}
+
+function repostStats(reposts: Interaction[]): Stats['reposts'] {
+  const themes = new Map<string, number>();
+  for (const r of reposts) for (const t of themesOf(r.text ?? '')) themes.set(t, (themes.get(t) ?? 0) + 1);
+  const theme = top(themes);
+  return {
+    total: reposts.length,
+    top: top(countBy(reposts, (r) => r.owner)),
+    // Only name a theme when it covers a fair share of what you reposted.
+    theme: theme && theme.count >= Math.max(2, reposts.length * 0.2) ? theme.name : undefined,
+  };
 }
 
 /** A playful persona. Each candidate scores how far past its threshold you are. */

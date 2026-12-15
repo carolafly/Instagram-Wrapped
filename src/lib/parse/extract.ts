@@ -29,9 +29,15 @@ const RULES: [RegExp, Kind][] = [
   [/(^|\/)posts_you're_not_interested_in\.json$/, 'notInterested'],
   [/(^|\/)see_less_topics\.json$/, 'seeLessTopics'],
   [/(^|\/)ad_preferences\.json$/, 'adPreferences'],
+  [/(^|\/)story_likes\.json$/, 'storyLikes'],
+  [/(^|\/)stories_viewed\.json$/, 'storiesViewed'],
+  [/(^|\/)saved_music\.json$/, 'music'],
+  [/(^|\/)reposts\.json$/, 'reposts'],
 ];
 
 export function classify(path: string): Kind | null {
+  // subscriptions/reels.json is about paid subscriptions, not reels you posted.
+  if (/(^|\/)subscriptions\//.test(path)) return null;
   for (const [re, kind] of RULES) if (re.test(path)) return kind;
   return null;
 }
@@ -250,6 +256,10 @@ const LABELS: Record<Kind, string> = {
   notInterested: 'Not interested',
   seeLessTopics: 'See less topics',
   adPreferences: 'Ad preferences',
+  storyLikes: 'Story likes',
+  storiesViewed: 'Stories viewed',
+  music: 'Saved music',
+  reposts: 'Reposts',
 };
 
 export async function extract(files: ExportFile[], onProgress?: ExtractProgress): Promise<RawData> {
@@ -269,6 +279,10 @@ export async function extract(files: ExportFile[], onProgress?: ExtractProgress)
     searches: [],
     seeMore: [],
     seeLess: [],
+    storyLikes: [],
+    storiesViewed: [],
+    music: [],
+    reposts: [],
     found: [],
   };
   const found = new Set<DataKind>();
@@ -382,6 +396,26 @@ export async function extract(files: ExportFile[], onProgress?: ExtractProgress)
         break;
       case 'seeLessTopics':
         data.seeLess.push(...seeLessTopics(json));
+        break;
+      case 'storyLikes':
+        data.storyLikes.push(...interactions(json));
+        break;
+      case 'storiesViewed':
+        data.storiesViewed.push(...interactions(json));
+        break;
+      case 'music':
+        for (const r of records(json)) {
+          const t = timestampOf(r);
+          const title = labelValue(r, ['title', 'song']) ?? mapValue(r, ['title', 'song']);
+          if (!t || !title) continue;
+          data.music.push({ t, title, artist: labelValue(r, ['artist']) ?? mapValue(r, ['artist']) });
+        }
+        break;
+      case 'reposts':
+        for (const r of records(json)) {
+          const t = timestampOf(r);
+          if (t) data.reposts.push({ t, owner: ownerOf(r), text: captionOf(r) });
+        }
         break;
       case 'adPreferences':
         for (const lv of Array.isArray(json?.label_values) ? json.label_values : []) {

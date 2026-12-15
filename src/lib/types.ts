@@ -43,6 +43,13 @@ export interface RawData {
   seeMore: string[];
   /** Things you asked to see less of: captions of "not interested" posts, see-less topics, removed ad categories. */
   seeLess: string[];
+  /** Stories you liked, and stories you viewed (Meta keeps only about the last month of views). */
+  storyLikes: Interaction[];
+  storiesViewed: Interaction[];
+  /** Songs you saved in Instagram's music library. */
+  music: { t: number; title: string; artist?: string }[];
+  /** Posts you reposted: who posted them, and the caption (text). */
+  reposts: Interaction[];
   /** Which kinds of data were found, for the "what we read" list. */
   found: DataKind[];
 }
@@ -65,7 +72,11 @@ export type DataKind =
   | 'feedback'
   | 'notInterested'
   | 'seeLessTopics'
-  | 'adPreferences';
+  | 'adPreferences'
+  | 'storyLikes'
+  | 'storiesViewed'
+  | 'music'
+  | 'reposts';
 
 export interface Ranked {
   name: string;
@@ -103,6 +114,11 @@ export interface Stats {
   words: { emoji: Ranked[]; words: Ranked[] };
   made: { posts: number; stories: number; reels: number; bestMonth: number | null; months: number[] };
   saved: { total: number; top?: Ranked };
+  /** Whose stories you like most. Views cover only about the last month, so they're a side note. */
+  storyCrush: { likes: number; top: Ranked[]; viewed: number; topViewed?: Ranked; viewDays: number };
+  /** Songs you saved this year, newest first. */
+  soundtrack: { total: number; songs: { title: string; artist?: string }[] };
+  reposts: { total: number; top?: Ranked; theme?: string };
   circle: { newFollowers: number; newFollowing: number; followers: number; following: number; mutuals: number };
   ads: { advertisers: number };
   /** Themes that show up across saves, searches and "see more" reels. All time, not per year. */

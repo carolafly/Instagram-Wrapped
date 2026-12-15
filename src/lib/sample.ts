@@ -32,6 +32,19 @@ const FRIENDS = [
   { name: 'Ana Souza', weight: 90, mean: 60 },
 ];
 
+// Usernames for the friends above, in the same order.
+const HANDLES = ['sofia.mtz', 'jordanlee', 'priya.nair', 'zoe.bckr', 'marcus.oye', 'lina.hdd', 'theogrant', 'mia.novak', 'kenji.w', 'ana.souza'];
+
+// Made-up songs and artists.
+const SONGS: [string, string][] = [
+  ['Neon Tidewater', 'The Paper Lanterns'],
+  ['Slow Orbit', 'Mira Vale'],
+  ['Kitchen Disco', 'Juno & the Spoons'],
+  ['Late Bus Home', 'Harbor Lights Club'],
+  ['Saltwater Postcards', 'Elsa Brandt'],
+  ['Small Hours', 'Northbound Choir'],
+];
+
 const GROUPS = [
   { title: 'Weekend crew 🌊', members: ['Sofía Martínez', 'Jordan Lee', 'Theo Grant'], weight: 2600, mean: 4 },
   { title: 'Flat 4B', members: ['Priya Nair', 'Lina Haddad'], weight: 700, mean: 12 },
@@ -228,6 +241,48 @@ export function buildSampleExport(now = new Date()): Record<string, unknown> {
       has_in_person_store_visit: false,
     })),
   };
+  // Story likes (all years) and stories viewed (only the last month, as Meta keeps it).
+  const handleWeights = FRIENDS.map((f) => f.weight);
+  const handle = () => HANDLES[weighted(handleWeights)];
+  const owner = (username: string) => ({
+    title: 'Owner',
+    dict: [{ dict: [{ label: 'URL', value: '' }, { label: 'Name', value: '' }, { label: 'Username', value: username }] }],
+  });
+  const storyRecord = (t: number, username: string) => ({
+    timestamp: sec(t),
+    media: [],
+    label_values: [{ label: 'URL', value: `https://www.instagram.com/stories/${username}/`, href: '' }, owner(username)],
+  });
+  files['your_instagram_activity/story_interactions/story_likes.json'] = years.flatMap((year, yi) =>
+    Array.from({ length: Math.round(640 * yearShare[yi]) }, () => storyRecord(momentIn(year), handle())),
+  );
+  files['your_instagram_activity/story_interactions/stories_viewed.json'] = Array.from({ length: 1300 }, () =>
+    storyRecord(end - r() * 30 * 86400000, r() < 0.7 ? handle() : pick(CREATORS)),
+  );
+  files['your_instagram_activity/saved/saved_music.json'] = years.flatMap((year, yi) =>
+    SONGS.slice(0, Math.max(1, Math.round(SONGS.length * yearShare[yi]))).map(([title, artist]) => ({
+      timestamp: sec(momentIn(year)),
+      media: [],
+      label_values: [
+        { label: 'Title', value: enc(title) },
+        { label: 'Artist', value: enc(artist) },
+      ],
+    })),
+  );
+  files['your_instagram_activity/media/reposts.json'] = years.flatMap((year, yi) =>
+    Array.from({ length: Math.round(24 * yearShare[yi]) }, () => ({
+      timestamp: sec(momentIn(year)),
+      media: [],
+      label_values: [
+        { label: 'Text', value: '' },
+        {
+          title: 'Media',
+          dict: [{ dict: [{ label: 'Caption', value: enc(pick(SEE_MORE)) }, owner(r() < 0.4 ? CREATORS[0] : pick(CREATORS))] }],
+        },
+      ],
+    })),
+  );
+
   // Vibe sources, in the 2025+ label_values shape that current exports use.
   const media = (n: number) => Array.from({ length: n }, () => ({ dict: [{ label: 'URL', value: 'https://www.instagram.com/p/x/' }] }));
   files['your_instagram_activity/saved/saved_collections.json'] = COLLECTIONS.map(([name, items]) => ({

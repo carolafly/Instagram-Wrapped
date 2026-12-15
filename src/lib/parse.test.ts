@@ -53,6 +53,9 @@ describe('classify', () => {
     expect(classify('your_instagram_activity/content/posts_1.json')).toBe('posts');
     expect(classify('ads_information/ads_and_topics/posts_viewed.json')).toBeNull();
     expect(classify('connections/followers_and_following/followers_1.json')).toBe('followers');
+    expect(classify('your_instagram_activity/subscriptions/reels.json')).toBeNull();
+    expect(classify('your_instagram_activity/story_interactions/story_likes.json')).toBe('storyLikes');
+    expect(classify('your_instagram_activity/saved/saved_music.json')).toBe('music');
   });
 });
 
@@ -165,6 +168,14 @@ describe('stats', () => {
     expect(s.vibe.themes[0]).toEqual({ name: 'Food', from: ['saved', 'searches', 'reels'] });
     expect(s.vibe.themes.map((t) => t.name)).toEqual(expect.arrayContaining(['Travel', 'Pets & animals']));
     expect(s.vibe.notVibe).toEqual(expect.arrayContaining(['Sports', 'Alcohol']));
+    expect(s.storyCrush.top[0].name).toBe('sofia.mtz');
+    expect(s.storyCrush.likes).toBe(640);
+    expect(s.storyCrush.viewed).toBe(0); // views cover only the last month of the export, in the current year
+    expect(s.soundtrack.total).toBe(6);
+    expect(s.soundtrack.songs).toHaveLength(5);
+    expect(s.reposts.total).toBe(24);
+    expect(s.reposts.top?.name).toBe('daily.dough.bakery');
+    expect(buildSlides(s).map((x) => x.id)).toEqual(expect.arrayContaining(['storyCrush', 'soundtrack', 'reposts']));
     const ids = buildSlides(s).map((x) => x.id);
     expect(ids.indexOf('vibe')).toBeGreaterThan(ids.indexOf('circle'));
     expect(ids.indexOf('vibe')).toBeLessThan(ids.indexOf('ads'));
@@ -176,6 +187,7 @@ describe('vibe', () => {
     threads: [], likes: [], comments: [], saved: [], posts: [], stories: [], reels: [],
     followers: [], following: [], adTopics: [], advertisers: 0,
     collections: [], searches: [], seeMore: [], seeLess: [], found: [],
+    storyLikes: [], storiesViewed: [], music: [], reposts: [],
   });
 
   it('matches themes across languages, ignoring accents', () => {
@@ -220,6 +232,7 @@ describe('vibe places and not-your-vibe', () => {
     threads: [], likes: [], comments: [], saved: [], posts: [], stories: [], reels: [],
     followers: [], following: [], adTopics: [], advertisers: 0,
     collections: [], searches: [], seeMore: [], seeLess: [], found: [],
+    storyLikes: [], storiesViewed: [], music: [], reposts: [],
   });
 
   it('counts places and flags as travel only where asked', () => {

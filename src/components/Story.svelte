@@ -136,6 +136,10 @@
             ? 'You get there. Eventually.'
             : 'Left on read is a lifestyle.',
   );
+  /** A Spotify search for the song. The export has no audio or links, only title and artist. */
+  function spotifySearch(song: { title: string; artist?: string }) {
+    return `https://open.spotify.com/search/${encodeURIComponent([song.title, song.artist].filter(Boolean).join(' '))}`;
+  }
   /** "22 a day", or "3 a week" when it's less than daily. */
   function rate(n: number) {
     const days = stats.year === new Date().getFullYear() ? Math.max(1, dayOfYear()) : 365;
@@ -273,6 +277,26 @@
             That’s <b>{rate(t.likes)}</b>.
             {#if stats.likes.top}You liked <b>@{stats.likes.top.name}</b> the most: {fmt(stats.likes.top.count)} times. At this point, just say it.{/if}
           </p>
+        {:else if slide.id === 'storyCrush'}
+          {@const crush = stats.storyCrush}
+          <h2 class="kicker">Your story crush</h2>
+          {#if crush.top.length}
+            <p class="name huge">@{crush.top[0].name}</p>
+            <p class="body">
+              You liked <b>{fmt(crush.top[0].count)}</b> of their stories, out of <b>{fmt(crush.likes)}</b> story likes in
+              {stats.year}.
+              {#if crush.top.length > 1}Runners-up: {crush.top.slice(1).map((p) => `@${p.name}`).join(' and ')}.{/if}
+            </p>
+          {:else if crush.topViewed}
+            <p class="name huge">@{crush.topViewed.name}</p>
+          {/if}
+          {#if crush.topViewed && crush.viewed >= 20}
+            <p class="body muted small">
+              Lately: you watched <b>{fmt(crush.viewed)}</b> stories and reels in {fmt(crush.viewDays)} days, {fmt(
+                crush.topViewed.count,
+              )} of them from @{crush.topViewed.name}. Instagram only keeps about a month of these.
+            </p>
+          {/if}
         {:else if slide.id === 'comments'}
           <h2 class="kicker">Comments you left</h2>
           <p class="big"><Count value={t.comments} /></p>
@@ -309,12 +333,50 @@
             </div>
             <p class="body">Your busiest month: <b>{MONTHS[stats.made.bestMonth]}</b>.</p>
           {/if}
+        {:else if slide.id === 'reposts'}
+          <h2 class="kicker">Reposted</h2>
+          <p class="big"><Count value={stats.reposts.total} /></p>
+          <p class="body">
+            posts you passed on to your followers.
+            {#if stats.reposts.top && stats.reposts.top.count > 1}Your favourite source: <b>@{stats.reposts.top.name}</b>
+              ({fmt(stats.reposts.top.count)}).{/if}
+            {#if stats.reposts.theme}Mostly <b>{stats.reposts.theme}</b>.{/if}
+          </p>
         {:else if slide.id === 'saved'}
           <h2 class="kicker">Saved for later</h2>
           <p class="big"><Count value={t.saved} /></p>
           <p class="body">
             posts saved.
             {#if stats.saved.top}Mostly from <b>@{stats.saved.top.name}</b> ({fmt(stats.saved.top.count)}).{/if} Did you ever go back to them?
+          </p>
+        {:else if slide.id === 'soundtrack'}
+          <h2 class="kicker">Your soundtrack</h2>
+          <p class="body muted">Songs you saved in {stats.year}</p>
+          <ol class="songs">
+            {#each stats.soundtrack.songs as song, i}
+              <li style:animation-delay="{i * 120}ms">
+                <span class="song">
+                  <span class="title">{song.title}</span>
+                  {#if song.artist}<span class="artist">{song.artist}</span>{/if}
+                </span>
+                <!-- A plain link: nothing is sent anywhere unless you tap it. -->
+                <a
+                  class="play"
+                  href={spotifySearch(song)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Play {song.title} on Spotify (opens a new tab)"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor" /></svg>
+                  Play
+                </a>
+              </li>
+            {/each}
+          </ol>
+          <p class="body muted small">
+            {stats.soundtrack.total > stats.soundtrack.songs.length
+              ? `And ${fmt(stats.soundtrack.total - stats.soundtrack.songs.length)} more. `
+              : ''}Play opens the song on Spotify in a new tab; only then does its name leave this page.
           </p>
         {:else if slide.id === 'circle'}
           <h2 class="kicker">Your circle</h2>
@@ -585,6 +647,67 @@
     line-height: 1;
     color: var(--accent);
     text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .songs {
+    width: 100%;
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2cqh;
+  }
+  .songs li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 1.2cqh 3.5cqw 1.2cqh 4cqw;
+    border-radius: 16px;
+    background: rgba(13, 14, 11, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: left;
+    animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .songs li:first-child {
+    background: color-mix(in srgb, var(--accent) 18%, rgba(13, 14, 11, 0.5));
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .song {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .song .title {
+    font-weight: 700;
+    font-size: clamp(15px, 4.4cqw, 20px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .song .artist {
+    color: var(--muted);
+    font-size: clamp(13px, 3.6cqw, 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .play {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #0d0e0b;
+    font-weight: 700;
+    font-size: 14px;
+    text-decoration: none;
+  }
+  .play:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
   .rank {
     width: 100%;

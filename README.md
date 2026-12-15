@@ -19,6 +19,7 @@ Your export never leaves your device.
 - The built site sets a Content-Security-Policy with `connect-src 'none'`, so the browser blocks every network request the page might try to make. Fonts are bundled, so nothing loads from third parties.
 - Closing the tab, or pressing ✕, drops everything from memory.
 - The share image is drawn on a canvas on your device. Friends' names are hidden on it by default.
+- The one way out is a link you tap yourself: **Play** on the soundtrack slide opens a Spotify search for that song in a new tab, which tells Spotify the song's title and artist, and nothing else (no referrer). The export has no audio, so nothing plays inside the page.
 
 You can check this yourself: load the page, turn on airplane mode, then use it. You can also read the code: parsing is in [`src/lib/parse`](src/lib/parse) and the stats are in [`src/lib/stats.ts`](src/lib/stats.ts).
 
