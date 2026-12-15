@@ -36,7 +36,7 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, family: string, we
   return s;
 }
 
-export type ShareKind = 'summary' | 'personality' | 'person' | 'inner' | 'clock' | 'words' | 'vibe';
+export type ShareKind = 'summary' | 'personality' | 'person' | 'inner' | 'storyBinge' | 'clock' | 'words' | 'vibe';
 
 /** The images you can save, in the order the picker shows them. `names`: shows other people's names. */
 export const SHARE_KINDS: { id: ShareKind; label: string; names: boolean; available: (s: Stats) => boolean }[] = [
@@ -44,6 +44,7 @@ export const SHARE_KINDS: { id: ShareKind; label: string; names: boolean; availa
   { id: 'personality', label: 'Personality', names: false, available: () => true },
   { id: 'person', label: '#1 person', names: true, available: (s) => s.topPeople.length > 0 },
   { id: 'inner', label: 'Inner circle', names: true, available: (s) => s.topPeople.length > 1 },
+  { id: 'storyBinge', label: 'Story binge', names: true, available: (s) => (s.storyBinge.top[0]?.count ?? 0) >= 3 },
   { id: 'clock', label: 'Your hours', names: false, available: (s) => s.clock.total > 0 },
   { id: 'words', label: 'Your words', names: false, available: (s) => s.words.words.length + s.words.emoji.length > 0 },
   { id: 'vibe', label: 'Your vibe', names: false, available: (s) => s.vibe.themes.length > 0 },
@@ -54,6 +55,7 @@ const PALETTE_OF: Record<ShareKind, Palette> = {
   personality: PALETTES.pink,
   person: PALETTES.orange,
   inner: PALETTES.lavender,
+  storyBinge: PALETTES.cyan,
   clock: PALETTES.lavender,
   words: PALETTES.orange,
   vibe: PALETTES.lavender,
@@ -207,7 +209,7 @@ export async function drawShareCard(s: Stats, hideNames: boolean, kind: ShareKin
 
   if (kind === 'summary') drawSummary(ctx, s, p, name);
   else {
-    ({ personality: drawPersonality, person: drawPerson, inner: drawInner, clock: drawClock, words: drawWords, vibe: drawVibe })[kind](ctx, s, p, name);
+    ({ personality: drawPersonality, person: drawPerson, inner: drawInner, storyBinge: drawStoryBinge, clock: drawClock, words: drawWords, vibe: drawVibe })[kind](ctx, s, p, name);
     footer(ctx, s);
   }
   return canvas;
@@ -408,6 +410,73 @@ const drawInner: Drawer = (ctx, s, p, name) => {
   ctx.fillStyle = MUTED;
   ctx.font = `600 40px ${BODY}`;
   ctx.fillText(`Messages in ${s.year}, groups included`, W / 2, y + 60);
+};
+
+/** "SM" from "Sofía Martínez" or "sofia.mtz". */
+function initials(name: string) {
+  const parts = name.replace(/^@/, '').split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
+const drawStoryBinge: Drawer = (ctx, s, p, name) => {
+  const b = s.storyBinge;
+  const handle = (x: string) => `@${name(x)}`;
+  title(ctx, 'My story binge', p.accent);
+  ctx.textAlign = 'center';
+  const lead = handle(b.top[0].name);
+  ctx.font = `400 120px ${DISPLAY}`;
+  fitFont(ctx, lead, DISPLAY, 400, 120, MAXW);
+  glowText(ctx, lead, W / 2, 750, p.accent);
+  ctx.fillStyle = INK;
+  ctx.font = `600 46px ${BODY}`;
+  ctx.fillText(`${fmt(b.top[0].count)} of my ${fmt(b.likes)} story likes`, W / 2, 840);
+
+  // Podium: second, first, third
+  const ranked = b.top.slice(0, 3).map((x, i) => ({ ...x, rank: i + 1 }));
+  const order = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
+  const colW = (MAXW - 40) / 3;
+  const base = 1720;
+  const stepH: Record<number, number> = { 1: 440, 2: 300, 3: 200 };
+  const avatarR: Record<number, number> = { 1: 92, 2: 72, 3: 64 };
+  order.forEach((x) => {
+    const slot = order.length === 3 ? [1, 0, 2][x.rank - 1] : order.indexOf(x) + (order.length === 2 ? 0.5 : 1);
+    const left = X + slot * (colW + 20);
+    const cx = left + colW / 2;
+    const top = base - stepH[x.rank];
+    ctx.beginPath();
+    ctx.roundRect(left, top, colW, stepH[x.rank], [26, 26, 0, 0]);
+    ctx.fillStyle = rgba(p.accent, 0.26);
+    ctx.fill();
+    ctx.fillStyle = p.accent;
+    ctx.font = `400 84px ${DISPLAY}`;
+    ctx.fillText(String(x.rank), cx, top + 100);
+    ctx.fillStyle = INK;
+    ctx.font = `600 40px ${BODY}`;
+    ctx.fillText(fmt(x.count), cx, top + 156);
+
+    const r = avatarR[x.rank];
+    const ay = top - 90 - r;
+    ctx.save();
+    if (x.rank === 1) {
+      ctx.shadowColor = rgba(p.accent, 0.6);
+      ctx.shadowBlur = 40;
+    }
+    ctx.beginPath();
+    ctx.arc(cx, ay, r, 0, Math.PI * 2);
+    ctx.fillStyle = x.rank === 1 ? p.accent : '#8fb0ff';
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#0d0e0b';
+    ctx.font = `400 ${Math.round(r * 0.7)}px ${DISPLAY}`;
+    ctx.fillText(hideInitials(x.name), cx, ay + r * 0.25);
+    ctx.fillStyle = INK;
+    fitFont(ctx, handle(x.name), BODY, 700, 40, colW);
+    ctx.fillText(handle(x.name), cx, top - 34);
+  });
+
+  function hideInitials(n: string) {
+    return name(n) === n ? initials(n) : initials(n).slice(0, 1);
+  }
 };
 
 const drawClock: Drawer = (ctx, s, p) => {

@@ -120,7 +120,7 @@ export interface Stats {
   made: { posts: number; stories: number; reels: number; bestMonth: number | null; months: number[] };
   saved: { total: number; top?: Ranked };
   /** Whose stories you like most. Views cover only about the last month, so they're a side note. */
-  storyCrush: { likes: number; top: Ranked[]; viewed: number; topViewed?: Ranked; viewDays: number };
+  storyBinge: { likes: number; top: Ranked[]; viewed: number; topViewed?: Ranked; viewDays: number };
   /** Songs you saved this year, newest first. */
   soundtrack: { total: number; songs: { title: string; artist?: string }[] };
   reposts: { total: number; top?: Ranked; theme?: string };

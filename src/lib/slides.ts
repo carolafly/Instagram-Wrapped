@@ -10,7 +10,7 @@ export type SlideId =
   | 'reply'
   | 'clock'
   | 'likes'
-  | 'storyCrush'
+  | 'storyBinge'
   | 'words'
   | 'made'
   | 'saved'
@@ -39,7 +39,7 @@ export function buildSlides(s: Stats): Slide[] {
     { id: 'reply', palette: 'mint', label: 'Reply speed', show: s.reply.medianMinutes !== null && s.reply.samples >= 10 },
     { id: 'clock', palette: 'lavender', label: 'When you’re on', show: s.clock.total > 0 },
     { id: 'likes', palette: 'lime', label: 'Likes and comments', show: t.likes + t.comments > 0 },
-    { id: 'storyCrush', palette: 'cyan', label: 'Story crush', show: (s.storyCrush.top[0]?.count ?? 0) >= 3 || s.storyCrush.viewed >= 20 },
+    { id: 'storyBinge', palette: 'cyan', label: 'Story binge', show: (s.storyBinge.top[0]?.count ?? 0) >= 3 || s.storyBinge.viewed >= 20 },
     { id: 'words', palette: 'orange', label: 'Your words', show: s.words.emoji.length + s.words.words.length > 0 },
     { id: 'made', palette: 'cyan', label: 'What you shared', show: t.posts + t.stories + t.reels > 0 },
     { id: 'saved', palette: 'mint', label: 'Your keepers', show: t.saved + s.reposts.total > 0 },

@@ -432,9 +432,9 @@
           {:else if stats.comments.top}
             <p class="body">Your favourite comment section: <b>@{stats.comments.top.name}</b>.</p>
           {/if}
-        {:else if slide.id === 'storyCrush'}
-          {@const crush = stats.storyCrush}
-          <h2 class="kicker">Your story crush</h2>
+        {:else if slide.id === 'storyBinge'}
+          {@const crush = stats.storyBinge}
+          <h2 class="kicker">Your story binge</h2>
           {#if crush.top.length}
             <p class="name huge">@{crush.top[0].name}</p>
             <p class="lede">{fmt(crush.top[0].count)} of your {fmt(crush.likes)} story likes</p>
@@ -1315,7 +1315,7 @@
     color: var(--accent);
   }
 
-  /* 9 Story crush */
+  /* 9 Story binge */
   .podium {
     width: 100%;
     display: flex;

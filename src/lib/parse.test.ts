@@ -177,14 +177,14 @@ describe('stats', () => {
     expect(s.vibe.themes[0]).toEqual({ name: 'Food', from: ['saved', 'searches', 'reels'] });
     expect(s.vibe.themes.map((t) => t.name)).toEqual(expect.arrayContaining(['Travel', 'Pets & animals']));
     expect(s.vibe.notVibe).toEqual(expect.arrayContaining(['Sports', 'Alcohol']));
-    expect(s.storyCrush.top[0].name).toBe('sofia.mtz');
-    expect(s.storyCrush.likes).toBe(640);
-    expect(s.storyCrush.viewed).toBe(0); // views cover only the last month of the export, in the current year
+    expect(s.storyBinge.top[0].name).toBe('sofia.mtz');
+    expect(s.storyBinge.likes).toBe(640);
+    expect(s.storyBinge.viewed).toBe(0); // views cover only the last month of the export, in the current year
     expect(s.soundtrack.total).toBe(6);
     expect(s.soundtrack.songs).toHaveLength(5);
     expect(s.reposts.total).toBe(24);
     expect(s.reposts.top?.name).toBe('daily.dough.bakery');
-    expect(buildSlides(s).map((x) => x.id)).toEqual(expect.arrayContaining(['storyCrush', 'soundtrack', 'saved']));
+    expect(buildSlides(s).map((x) => x.id)).toEqual(expect.arrayContaining(['storyBinge', 'soundtrack', 'saved']));
     const ids = buildSlides(s).map((x) => x.id);
     expect(ids.indexOf('vibe')).toBeGreaterThan(ids.indexOf('circle'));
     expect(ids.indexOf('vibe')).toBeLessThan(ids.indexOf('ads'));

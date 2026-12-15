@@ -237,7 +237,7 @@ export function computeStats(d: RawData, year: number): Stats {
       following: d.following.length,
       mutuals,
     },
-    storyCrush: storyCrush(yearOf(d.storyLikes), yearOf(d.storiesViewed)),
+    storyBinge: storyBinge(yearOf(d.storyLikes), yearOf(d.storiesViewed)),
     soundtrack: {
       total: d.music.filter((m) => inYear(m.t)).length,
       songs: d.music
@@ -255,7 +255,7 @@ export function computeStats(d: RawData, year: number): Stats {
   return stats;
 }
 
-function storyCrush(likes: Interaction[], views: Interaction[]): Stats['storyCrush'] {
+function storyBinge(likes: Interaction[], views: Interaction[]): Stats['storyBinge'] {
   const days = views.length ? new Set(views.map((v) => new Date(v.t).toDateString())).size : 0;
   return {
     likes: likes.length,
