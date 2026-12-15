@@ -258,3 +258,28 @@ describe('vibe places and not-your-vibe', () => {
     expect(computeVibe(d).notVibe).toEqual(['Sports']);
   });
 });
+
+describe('years', () => {
+  const withLikes = (dates: [number, number][]): RawData => ({
+    threads: [], comments: [], saved: [], posts: [], stories: [], reels: [],
+    followers: [], following: [], adTopics: [], advertisers: 0,
+    collections: [], searches: [], seeMore: [], seeLess: [], found: [],
+    storyLikes: [], storiesViewed: [], music: [], reposts: [],
+    likes: dates.map(([y, m]) => ({ t: new Date(y, m, 15).getTime(), owner: 'a' })),
+  });
+
+  it('offers only years with activity in at least 3 months', () => {
+    // 2025: lots of likes, but only in December. 2026: four months.
+    const data = withLikes([
+      ...Array.from({ length: 50 }, () => [2025, 11] as [number, number]),
+      [2026, 0], [2026, 1], [2026, 4], [2026, 8],
+    ]);
+    expect(availableYears(data)).toEqual([2026]);
+    expect(defaultYear(availableYears(data), new Date(2026, 11, 10))).toBe(2026);
+  });
+
+  it('still offers the best year when none has 3 months', () => {
+    expect(availableYears(withLikes([[2024, 1], [2024, 2], [2025, 3]]))).toEqual([2024]);
+    expect(availableYears(withLikes([]))).toEqual([]);
+  });
+});

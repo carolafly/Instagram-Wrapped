@@ -2,14 +2,35 @@ import type { ArchetypeIcon, Interaction, RawData, Ranked, Stats } from './types
 import { computeVibe, themesOf } from './vibe';
 import { hourLabel } from './format';
 
-/** Years that have any activity, newest first. */
-export function availableYears(d: RawData): number[] {
-  const years = new Set<number>();
-  const add = (t: number) => t > 0 && years.add(new Date(t).getFullYear());
+/** A year needs activity in at least this many different months to get a recap. */
+export const MIN_MONTHS = 3;
+
+/** For each year, the months (0–11) with any activity of yours. */
+export function activeMonths(d: RawData): Map<number, Set<number>> {
+  const years = new Map<number, Set<number>>();
+  const add = (t: number) => {
+    if (t <= 0) return;
+    const dt = new Date(t);
+    const months = years.get(dt.getFullYear()) ?? new Set<number>();
+    months.add(dt.getMonth());
+    years.set(dt.getFullYear(), months);
+  };
   for (const th of d.threads) for (const m of th.msgs) if (m.me) add(m.t);
   for (const list of [d.likes, d.comments, d.saved]) for (const i of list) add(i.t);
   for (const list of [d.posts, d.stories, d.reels]) for (const t of list) add(t);
-  return [...years].sort((a, b) => b - a);
+  return years;
+}
+
+/**
+ * Years with enough activity for a recap (at least MIN_MONTHS different months), newest first.
+ * When no year qualifies, the one with the most active months, so the app still has something to show.
+ */
+export function availableYears(d: RawData): number[] {
+  const months = activeMonths(d);
+  const enough = [...months].filter(([, m]) => m.size >= MIN_MONTHS).map(([y]) => y);
+  if (enough.length) return enough.sort((a, b) => b - a);
+  const best = [...months].sort((a, b) => b[1].size - a[1].size || b[0] - a[0])[0];
+  return best ? [best[0]] : [];
 }
 
 /** Last calendar year when it has data; otherwise the most recent year that does. */
