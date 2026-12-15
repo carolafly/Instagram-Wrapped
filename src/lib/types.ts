@@ -90,7 +90,9 @@ export interface Stats {
   made: { posts: number; stories: number; reels: number; bestMonth: number | null; months: number[] };
   saved: { total: number; top?: Ranked };
   circle: { newFollowers: number; newFollowing: number; followers: number; following: number; mutuals: number };
-  ads: { advertisers: number; topics: string[] };
+  ads: { advertisers: number };
+  /** Instagram's own interest labels for the account. Current, not per year, and not ranked. */
+  vibe: { topics: string[]; total: number };
   archetype: { name: string; blurb: string; tags: string[] };
 }
 

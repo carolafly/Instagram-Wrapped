@@ -213,7 +213,8 @@ export function computeStats(d: RawData, year: number): Stats {
       following: d.following.length,
       mutuals,
     },
-    ads: { advertisers: d.advertisers, topics: d.adTopics.slice(0, 6) },
+    ads: { advertisers: d.advertisers },
+    vibe: { topics: [...new Set(d.adTopics)].slice(0, 8), total: new Set(d.adTopics).size },
     archetype: { name: '', blurb: '', tags: [] },
   };
   stats.archetype = archetype(stats);

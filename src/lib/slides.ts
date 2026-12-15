@@ -15,6 +15,7 @@ export type SlideId =
   | 'made'
   | 'saved'
   | 'circle'
+  | 'vibe'
   | 'ads'
   | 'archetype'
   | 'share';
@@ -42,7 +43,8 @@ export function buildSlides(s: Stats): Slide[] {
     { id: 'made', palette: 'cyan', label: 'What you shared', show: t.posts + t.stories + t.reels > 0 },
     { id: 'saved', palette: 'mint', label: 'Saved', show: t.saved > 0 },
     { id: 'circle', palette: 'pink', label: 'Your circle', show: s.circle.followers + s.circle.following > 0 },
-    { id: 'ads', palette: 'orange', label: 'What advertisers know', show: s.ads.advertisers > 0 || s.ads.topics.length > 0 },
+    { id: 'vibe', palette: 'lavender', label: 'Your vibe', show: s.vibe.topics.length > 0 },
+    { id: 'ads', palette: 'orange', label: 'What advertisers know', show: s.ads.advertisers > 0 },
     { id: 'archetype', palette: 'lime', label: 'Your personality', show: true },
     { id: 'share', palette: 'lime', label: 'Share', show: true },
   ];

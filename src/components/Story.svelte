@@ -321,18 +321,22 @@
             new followers in {stats.year}. You followed <b>{fmt(stats.circle.newFollowing)}</b> new accounts, and <b>{fmt(stats.circle.mutuals)}</b>
             of the people you follow follow you back.
           </p>
+        {:else if slide.id === 'vibe'}
+          <h2 class="kicker">Your vibe</h2>
+          <p class="body muted">Instagram thinks you’re into</p>
+          <ul class="vibe">
+            {#each stats.vibe.topics.slice(0, 6) as topic, i}
+              <li style:animation-delay="{i * 110}ms">{topic}</li>
+            {/each}
+          </ul>
+          <p class="body muted small">
+            {stats.vibe.total > 6 ? `and ${fmt(stats.vibe.total - 6)} more. ` : ''}This is Instagram’s current guess at
+            your interests, as listed in your export.
+          </p>
         {:else if slide.id === 'ads'}
           <h2 class="kicker">What advertisers know</h2>
-          {#if stats.ads.advertisers}
-            <p class="big"><Count value={stats.ads.advertisers} /></p>
-            <p class="body">advertisers have used your activity or information to show you ads.</p>
-          {/if}
-          {#if stats.ads.topics.length}
-            <p class="body muted">Instagram thinks you’re into</p>
-            <ul class="chips">
-              {#each stats.ads.topics as topic}<li>{topic}</li>{/each}
-            </ul>
-          {/if}
+          <p class="big"><Count value={stats.ads.advertisers} /></p>
+          <p class="body">advertisers have used your activity or information to show you ads.</p>
         {:else if slide.id === 'archetype'}
           <h2 class="kicker">Your Instagram personality</h2>
           <p class="name huge">{stats.archetype.name}</p>
@@ -660,6 +664,31 @@
   }
   .months span.peak {
     background: var(--accent);
+  }
+  /* Topics as a stack of big words, alternating accent and white. */
+  .vibe {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6cqh;
+  }
+  .vibe li {
+    font-family: var(--display);
+    font-size: clamp(24px, 8.5cqw, 46px);
+    line-height: 1.05;
+    color: var(--accent);
+    text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 40%, transparent);
+    overflow-wrap: anywhere;
+    animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .vibe li:nth-child(even) {
+    color: #fff;
+    text-shadow: none;
+  }
+  .small {
+    font-size: clamp(13px, 3.6cqw, 16px);
   }
   .chips {
     list-style: none;

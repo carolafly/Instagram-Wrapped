@@ -4,6 +4,7 @@ import { classify, extract } from './parse/extract';
 import { openExport, type ExportFile } from './parse/source';
 import { buildSampleExport } from './sample';
 import { availableYears, computeStats, defaultYear } from './stats';
+import { buildSlides } from './slides';
 
 const asFiles = (obj: Record<string, unknown>): ExportFile[] =>
   Object.entries(obj).map(([path, json]) => ({ path: path.toLowerCase(), read: async () => JSON.stringify(json) }));
@@ -115,5 +116,11 @@ describe('stats', () => {
     expect(s.made.bestMonth).not.toBeNull();
     expect(s.circle.mutuals).toBe(410);
     expect(s.archetype.name).toMatch(/^The /);
+    expect(s.vibe.topics[0]).toBe('Baking');
+    expect(s.vibe.topics).toHaveLength(8);
+    expect(s.vibe.total).toBe(10);
+    const ids = buildSlides(s).map((x) => x.id);
+    expect(ids.indexOf('vibe')).toBeGreaterThan(ids.indexOf('circle'));
+    expect(ids.indexOf('vibe')).toBeLessThan(ids.indexOf('ads'));
   });
 });
