@@ -52,6 +52,25 @@ describe('extract', () => {
     expect(data.likes).toEqual([{ t: 1750000000000, owner: 'some.creator' }]);
   });
 
+  it('counts advertisers in the newer label_values shape, once each', async () => {
+    const data = await extract(
+      asFiles({
+        'ads_information/instagram_ads_and_businesses/advertisers_using_your_activity_or_information.json': {
+          media: [],
+          label_values: [
+            { label: 'Advertisers that have uploaded an audience list…', vec: [] },
+            {
+              label: 'Advertisers who have uploaded an audience list that was matched…',
+              vec: [{ value: 'Brand A' }, { value: 'Brand B' }, { value: 'Brand C' }],
+            },
+            { label: 'Advertisers whose store you visited', vec: [{ value: 'brand a' }] },
+          ],
+        },
+      }),
+    );
+    expect(data.advertisers).toBe(3);
+  });
+
   it('reads the whole sample export', async () => {
     const data = await extract(asFiles(buildSampleExport(new Date(2026, 11, 10))));
     expect(data.username).toBe('sam.sample');

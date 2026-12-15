@@ -78,6 +78,28 @@ function labelValue(r: Json, labels: string[]): string | undefined {
   return undefined;
 }
 
+/**
+ * Distinct advertisers in advertisers_using_your_activity_or_information.json.
+ * Older exports: a list of records under `ig_custom_audiences_all_types`.
+ * Newer exports (2025+): `label_values`, one entry per kind of match, each with
+ * a `vec` list of `{ value: name }`. An advertiser can appear under several
+ * kinds, so names are counted once.
+ */
+function advertiserCount(json: Json): number {
+  if (Array.isArray(json?.label_values)) {
+    const names = new Set<string>();
+    for (const lv of json.label_values) {
+      for (const item of Array.isArray(lv?.vec) ? lv.vec : []) {
+        const name = typeof item?.value === 'string' ? item.value.trim() : '';
+        if (name) names.add(name.toLowerCase());
+      }
+    }
+    return names.size;
+  }
+  if (Array.isArray(json?.ig_custom_audiences_all_types)) return json.ig_custom_audiences_all_types.length;
+  return records(json).length;
+}
+
 function mapValue(r: Json, keys: string[]): string | undefined {
   const m = r?.string_map_data;
   if (!m || typeof m !== 'object') return undefined;
@@ -258,7 +280,7 @@ export async function extract(files: ExportFile[], onProgress?: ExtractProgress)
         }
         break;
       case 'advertisers':
-        data.advertisers += records(json).length;
+        data.advertisers += advertiserCount(json);
         break;
     }
     done++;
