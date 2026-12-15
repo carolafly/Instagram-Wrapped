@@ -55,7 +55,26 @@ const PHRASES = [
 
 const COMMENTS = ['obsessed 😍', 'need this', 'so good 🔥', 'recipe please!', 'goals', 'haha love it', '👏👏', 'stunning 🌅', 'café vibes ☕'];
 
-const TOPICS = ['Baking', 'Interior design', 'Running', 'Vinyl records', 'Street food', 'Cats', 'Film photography', 'Surfing', 'Ceramics', 'Indie music'];
+const COLLECTIONS: [string, number][] = [
+  ['Recetas 🍰', 42],
+  ['Travel ideas', 26],
+  ['Apartment', 17],
+  ['Cat stuff', 12],
+  ['Outfits', 9],
+  ['Random', 6],
+];
+const SEARCHES = ['sourdough recipe', 'lisbon itinerary', 'cat toys', 'ceramics class', 'vintage lamp', 'pasta carbonara', 'beach hotels'];
+const SEE_MORE = [
+  'Easy 15 minute pasta you need to try #recipe #foodie',
+  'Our cat discovering the new box 😂 #cats',
+  'Hidden beaches in Portugal 🌊 #travel',
+  'Small apartment makeover on a budget #homedecor',
+  'POV: your cat at 3am #funny',
+  'Best street food in Lisbon #foodstagram',
+  'Vinyl collection tour #music',
+  'Weekend trip itinerary: 48 hours in Porto #travel',
+];
+const SEE_LESS = ['Champions league highlights ⚽ #football', 'Crypto tips for beginners #crypto', 'Matchday vlog #futbol'];
 
 // Busier in the evening and late at night, like most people.
 const HOUR_WEIGHTS = [5, 3, 2, 1, 0.5, 0.3, 0.5, 1.5, 3, 3, 3, 3.5, 4.5, 4, 3.5, 3.5, 4, 5, 6, 7, 8, 9, 10, 8];
@@ -209,8 +228,37 @@ export function buildSampleExport(now = new Date()): Record<string, unknown> {
       has_in_person_store_visit: false,
     })),
   };
-  files['preferences/your_topics/recommended_topics.json'] = {
-    topics_your_topics: TOPICS.map((t) => ({ string_map_data: { Name: { href: '', value: t, timestamp: 0 } } })),
+  // Vibe sources, in the 2025+ label_values shape that current exports use.
+  const media = (n: number) => Array.from({ length: n }, () => ({ dict: [{ label: 'URL', value: 'https://www.instagram.com/p/x/' }] }));
+  files['your_instagram_activity/saved/saved_collections.json'] = COLLECTIONS.map(([name, items]) => ({
+    timestamp: sec(when()),
+    media: [],
+    label_values: [
+      { label: 'Name', value: enc(name) },
+      { label: 'Type', value: 'Default' },
+      { title: 'Media', dict: media(items) },
+    ],
+  }));
+  files['logged_information/recent_searches/word_or_phrase_searches.json'] = {
+    searches_keyword: SEARCHES.map((q) => ({ string_map_data: { Search: { value: enc(q) }, Time: { timestamp: sec(when()) } } })),
+  };
+  const post = (caption: string, feedback?: string) => ({
+    timestamp: sec(when()),
+    media: [],
+    label_values: [
+      ...(feedback ? [{ label: 'Feedback', value: feedback }] : []),
+      { label: 'Surface', value: 'Reels' },
+      { title: 'Media', dict: [{ dict: [{ label: 'Caption', value: enc(caption) }, { label: 'Title', value: '' }] }] },
+    ],
+  });
+  files["ads_information/ads_and_topics/posts_you're_interested_or_not_interested_in.json"] = Array.from(
+    { length: 90 },
+    () => post(pick(SEE_MORE), 'See more'),
+  );
+  files["ads_information/ads_and_topics/posts_you're_not_interested_in.json"] = SEE_LESS.map((c) => post(c));
+  files['ads_information/instagram_ads_and_businesses/ad_preferences.json'] = {
+    media: [],
+    label_values: [{ label: 'Removed categories', vec: [{ value: 'Alcohol' }] }],
   };
 
   return files;

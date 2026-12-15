@@ -1,4 +1,5 @@
 import type { Interaction, RawData, Ranked, Stats } from './types';
+import { computeVibe } from './vibe';
 
 /** Years that have any activity, newest first. */
 export function availableYears(d: RawData): number[] {
@@ -214,7 +215,7 @@ export function computeStats(d: RawData, year: number): Stats {
       mutuals,
     },
     ads: { advertisers: d.advertisers },
-    vibe: { topics: [...new Set(d.adTopics)].slice(0, 8), total: new Set(d.adTopics).size },
+    vibe: computeVibe(d),
     archetype: { name: '', blurb: '', tags: [] },
   };
   stats.archetype = archetype(stats);

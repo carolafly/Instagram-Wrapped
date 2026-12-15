@@ -23,6 +23,12 @@ const RULES: [RegExp, Kind][] = [
   [/(^|\/)following\.json$/, 'following'],
   [/(^|\/)(recommended_topics|your_topics)\.json$/, 'topics'],
   [/(^|\/)advertisers_using_your_activity_or_information\.json$/, 'advertisers'],
+  [/(^|\/)saved_collections\.json$/, 'collections'],
+  [/(^|\/)(word_or_phrase_searches|keyword_searches)\.json$/, 'searches'],
+  [/(^|\/)posts_you're_interested_or_not_interested_in\.json$/, 'feedback'],
+  [/(^|\/)posts_you're_not_interested_in\.json$/, 'notInterested'],
+  [/(^|\/)see_less_topics\.json$/, 'seeLessTopics'],
+  [/(^|\/)ad_preferences\.json$/, 'adPreferences'],
 ];
 
 export function classify(path: string): Kind | null {
@@ -98,6 +104,59 @@ function advertiserCount(json: Json): number {
   }
   if (Array.isArray(json?.ig_custom_audiences_all_types)) return json.ig_custom_audiences_all_types.length;
   return records(json).length;
+}
+
+/** Every non-empty `value` string under a label_values entry, at any depth. */
+function allValues(lv: Json): string[] {
+  const out: string[] = [];
+  const stack: Json[] = [lv];
+  while (stack.length) {
+    const x = stack.pop();
+    if (!x || typeof x !== 'object') continue;
+    if (typeof x.value === 'string' && x.value.trim() && x.label !== 'Update time') out.push(x.value.trim());
+    if (Array.isArray(x.dict)) stack.push(...x.dict);
+    if (Array.isArray(x.vec)) stack.push(...x.vec);
+  }
+  return out;
+}
+
+/** A post's caption, or its title when there's no caption. Trimmed: only the themes matter. */
+function captionOf(r: Json): string | undefined {
+  const text = labelValue(r, ['caption']) ?? labelValue(r, ['title']) ?? mapValue(r, ['caption', 'title']);
+  return text ? text.slice(0, 600) : undefined;
+}
+
+/**
+ * saved_collections.json. Newer exports: one record per collection, with a Name
+ * label and a Media entry listing its posts. Older exports: a flat list where a
+ * record titled "Collection" starts a collection and the records after it are its posts.
+ */
+function collections(json: Json): { name: string; items: number }[] {
+  const out: { name: string; items: number }[] = [];
+  for (const r of records(json)) {
+    if (Array.isArray(r?.label_values)) {
+      const name = labelValue(r, ['name']);
+      if (!name) continue;
+      const media = r.label_values.find((lv: Json) => lv?.title === 'Media');
+      out.push({ name, items: Array.isArray(media?.dict) ? media.dict.length : 0 });
+    } else if (r?.title === 'Collection') {
+      const name = mapValue(r, ['name']);
+      if (name) out.push({ name, items: 0 });
+    } else if (out.length) {
+      out[out.length - 1].items++;
+    }
+  }
+  return out;
+}
+
+/** Topic names in see_less_topics.json, old or new shape. */
+function seeLessTopics(json: Json): string[] {
+  if (Array.isArray(json?.label_values)) {
+    return json.label_values.filter((lv: Json) => lv?.title === 'Topics').flatMap(allValues);
+  }
+  return records(json)
+    .map((r) => mapValue(r, ['name']) ?? labelValue(r, ['name']))
+    .filter((x): x is string => Boolean(x));
 }
 
 function mapValue(r: Json, keys: string[]): string | undefined {
@@ -180,6 +239,12 @@ const LABELS: Record<Kind, string> = {
   following: 'Following',
   topics: 'Ad topics',
   advertisers: 'Advertisers',
+  collections: 'Saved collections',
+  searches: 'Searches',
+  feedback: 'See more / see less',
+  notInterested: 'Not interested',
+  seeLessTopics: 'See less topics',
+  adPreferences: 'Ad preferences',
 };
 
 export async function extract(files: ExportFile[], onProgress?: ExtractProgress): Promise<RawData> {
@@ -195,6 +260,10 @@ export async function extract(files: ExportFile[], onProgress?: ExtractProgress)
     following: [],
     adTopics: [],
     advertisers: 0,
+    collections: [],
+    searches: [],
+    seeMore: [],
+    seeLess: [],
     found: [],
   };
   const found = new Set<DataKind>();
@@ -281,6 +350,37 @@ export async function extract(files: ExportFile[], onProgress?: ExtractProgress)
         break;
       case 'advertisers':
         data.advertisers += advertiserCount(json);
+        break;
+      case 'collections':
+        data.collections.push(...collections(json));
+        break;
+      case 'searches':
+        for (const r of records(json)) {
+          const q = mapValue(r, ['search']) ?? labelValue(r, ['search']);
+          if (q) data.searches.push(q);
+        }
+        break;
+      case 'feedback':
+        for (const r of records(json)) {
+          const text = captionOf(r);
+          if (!text) continue;
+          const feedback = (labelValue(r, ['feedback']) ?? mapValue(r, ['feedback']) ?? '').toLowerCase();
+          (/less|not interested/.test(feedback) ? data.seeLess : data.seeMore).push(text);
+        }
+        break;
+      case 'notInterested':
+        for (const r of records(json)) {
+          const text = captionOf(r);
+          if (text) data.seeLess.push(text);
+        }
+        break;
+      case 'seeLessTopics':
+        data.seeLess.push(...seeLessTopics(json));
+        break;
+      case 'adPreferences':
+        for (const lv of Array.isArray(json?.label_values) ? json.label_values : []) {
+          if (typeof lv?.label === 'string' && /removed categories/i.test(lv.label)) data.seeLess.push(...allValues(lv));
+        }
         break;
     }
     done++;

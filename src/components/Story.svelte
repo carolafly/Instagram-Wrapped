@@ -3,6 +3,8 @@
   import Aura from './Aura.svelte';
   import Count from './Count.svelte';
   import ShareCard from './ShareCard.svelte';
+  import type { VibeSource } from '../lib/types';
+  const SOURCE_LABEL: Record<VibeSource, string> = { saved: 'saved', searches: 'searched', reels: 'reels', instagram: 'Instagram' };
   import { PALETTES } from '../lib/palettes';
   import { buildSlides } from '../lib/slides';
   import { MONTHS, WEEKDAYS, dateLabel, duration, fmt, hourLabel } from '../lib/format';
@@ -323,16 +325,24 @@
           </p>
         {:else if slide.id === 'vibe'}
           <h2 class="kicker">Your vibe</h2>
-          <p class="body muted">Instagram thinks you’re into</p>
-          <ul class="vibe">
-            {#each stats.vibe.topics.slice(0, 6) as topic, i}
-              <li style:animation-delay="{i * 110}ms">{topic}</li>
-            {/each}
-          </ul>
-          <p class="body muted small">
-            {stats.vibe.total > 6 ? `and ${fmt(stats.vibe.total - 6)} more. ` : ''}This is Instagram’s current guess at
-            your interests, as listed in your export.
-          </p>
+          {#if stats.vibe.themes.length}
+            <p class="body muted">What keeps showing up</p>
+            <ul class="vibe">
+              {#each stats.vibe.themes as theme, i}
+                <li style:animation-delay="{i * 110}ms">
+                  {theme.name}
+                  <span class="from">{theme.from.map((f) => SOURCE_LABEL[f]).join(' · ')}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if stats.vibe.notVibe.length}
+            <p class="body muted">Not your vibe</p>
+            <ul class="not-vibe">
+              {#each stats.vibe.notVibe as name}<li>{name}</li>{/each}
+            </ul>
+          {/if}
+          <p class="body muted small">From your saved collections, searches and the reels you asked to see more of.</p>
         {:else if slide.id === 'ads'}
           <h2 class="kicker">What advertisers know</h2>
           <p class="big"><Count value={stats.ads.advertisers} /></p>
@@ -686,6 +696,29 @@
   .vibe li:nth-child(even) {
     color: #fff;
     text-shadow: none;
+  }
+  .vibe .from {
+    display: block;
+    font-family: var(--body);
+    font-size: clamp(11px, 3cqw, 13px);
+    color: var(--muted);
+    text-shadow: none;
+    letter-spacing: 0.02em;
+  }
+  .not-vibe {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+  }
+  .not-vibe li {
+    font-family: var(--display);
+    font-size: clamp(16px, 5cqw, 24px);
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--accent);
   }
   .small {
     font-size: clamp(13px, 3.6cqw, 16px);

@@ -35,6 +35,14 @@ export interface RawData {
   following: Interaction[];
   adTopics: string[];
   advertisers: number;
+  /** Saved collections: the names you gave them and how many posts each holds. */
+  collections: { name: string; items: number }[];
+  /** Words and phrases you searched for. */
+  searches: string[];
+  /** Captions of posts and reels you asked to see more of. */
+  seeMore: string[];
+  /** Things you asked to see less of: captions of "not interested" posts, see-less topics, removed ad categories. */
+  seeLess: string[];
   /** Which kinds of data were found, for the "what we read" list. */
   found: DataKind[];
 }
@@ -51,7 +59,13 @@ export type DataKind =
   | 'followers'
   | 'following'
   | 'topics'
-  | 'advertisers';
+  | 'advertisers'
+  | 'collections'
+  | 'searches'
+  | 'feedback'
+  | 'notInterested'
+  | 'seeLessTopics'
+  | 'adPreferences';
 
 export interface Ranked {
   name: string;
@@ -91,9 +105,21 @@ export interface Stats {
   saved: { total: number; top?: Ranked };
   circle: { newFollowers: number; newFollowing: number; followers: number; following: number; mutuals: number };
   ads: { advertisers: number };
-  /** Instagram's own interest labels for the account. Current, not per year, and not ranked. */
-  vibe: { topics: string[]; total: number };
+  /** Themes that show up across saves, searches and "see more" reels. All time, not per year. */
+  vibe: Vibe;
   archetype: { name: string; blurb: string; tags: string[] };
+}
+
+/** Where a vibe theme was found. 'instagram' is Instagram's own topic list, in older exports. */
+export type VibeSource = 'saved' | 'searches' | 'reels' | 'instagram';
+
+export interface Vibe {
+  /** Strongest first. Themes found in more places rank higher. */
+  themes: { name: string; from: VibeSource[] }[];
+  /** Things you asked to see less of, as themes where possible. */
+  notVibe: string[];
+  /** Which sources had anything to read, for the slide's small print. */
+  sources: VibeSource[];
 }
 
 export type ExportInput =

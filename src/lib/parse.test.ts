@@ -5,6 +5,8 @@ import { openExport, type ExportFile } from './parse/source';
 import { buildSampleExport } from './sample';
 import { availableYears, computeStats, defaultYear } from './stats';
 import { buildSlides } from './slides';
+import { computeVibe, themesOf } from './vibe';
+import type { RawData } from './types';
 
 const asFiles = (obj: Record<string, unknown>): ExportFile[] =>
   Object.entries(obj).map(([path, json]) => ({ path: path.toLowerCase(), read: async () => JSON.stringify(json) }));
@@ -81,7 +83,10 @@ describe('extract', () => {
     expect(data.threads.every((t) => t.msgs.some((m) => m.me) && t.msgs.some((m) => !m.me))).toBe(true);
     expect(data.likes.length).toBeGreaterThan(10000);
     expect(data.found).toContain('advertisers');
-    expect(data.adTopics).toContain('Baking');
+    expect(data.collections).toContainEqual({ name: 'Recetas 🍰', items: 42 });
+    expect(data.searches).toContain('sourdough recipe');
+    expect(data.seeMore).toHaveLength(90);
+    expect(data.seeLess).toContain('Alcohol');
   });
 });
 
@@ -135,11 +140,77 @@ describe('stats', () => {
     expect(s.made.bestMonth).not.toBeNull();
     expect(s.circle.mutuals).toBe(410);
     expect(s.archetype.name).toMatch(/^The /);
-    expect(s.vibe.topics[0]).toBe('Baking');
-    expect(s.vibe.topics).toHaveLength(8);
-    expect(s.vibe.total).toBe(10);
+    expect(s.vibe.themes[0]).toEqual({ name: 'Food', from: ['saved', 'searches', 'reels'] });
+    expect(s.vibe.themes.map((t) => t.name)).toEqual(expect.arrayContaining(['Travel', 'Pets & animals']));
+    expect(s.vibe.notVibe).toEqual(expect.arrayContaining(['Sports', 'Alcohol']));
     const ids = buildSlides(s).map((x) => x.id);
     expect(ids.indexOf('vibe')).toBeGreaterThan(ids.indexOf('circle'));
     expect(ids.indexOf('vibe')).toBeLessThan(ids.indexOf('ads'));
+  });
+});
+
+describe('vibe', () => {
+  const empty = (): RawData => ({
+    threads: [], likes: [], comments: [], saved: [], posts: [], stories: [], reels: [],
+    followers: [], following: [], adTopics: [], advertisers: 0,
+    collections: [], searches: [], seeMore: [], seeLess: [], found: [],
+  });
+
+  it('matches themes across languages, ignoring accents', () => {
+    expect([...themesOf('Recetas fáciles de cocina')]).toEqual(['Food']);
+    expect([...themesOf('Katzen und Hunde')]).toEqual(['Pets & animals']);
+    expect([...themesOf('Viaje a la playa #travel')]).toEqual(['Travel']);
+  });
+
+  it('avoids the known false friends', () => {
+    expect(themesOf('Mis historias favoritas').size).toBe(0);
+    expect(themesOf('Skincare essentials')).toEqual(new Set(['Beauty']));
+    expect(themesOf('carrot cake')).toEqual(new Set(['Food']));
+  });
+
+  it('ranks a theme found in several places above a bigger one found in one', () => {
+    const d = empty();
+    d.collections = [{ name: 'Outfits', items: 80 }, { name: 'Recipes', items: 5 }];
+    d.searches = ['pasta recipe'];
+    d.seeMore = ['dinner idea', 'streetwear haul'];
+    const v = computeVibe(d);
+    expect(v.themes[0]).toEqual({ name: 'Food', from: ['saved', 'searches', 'reels'] });
+  });
+
+  it('falls back to Instagram topics, then own collection names', () => {
+    const d = empty();
+    d.adTopics = ['Baking'];
+    expect(computeVibe(d).themes).toEqual([{ name: 'Baking', from: ['instagram'] }]);
+    const e = empty();
+    e.collections = [{ name: 'Inspo', items: 3 }];
+    expect(computeVibe(e).themes).toEqual([{ name: 'Inspo', from: ['saved'] }]);
+  });
+
+  it('never shows raw captions as not-your-vibe', () => {
+    const d = empty();
+    d.seeLess = ['some long caption about nothing in particular at all, really', 'Gambling'];
+    expect(computeVibe(d).notVibe).toEqual(['Gambling']);
+  });
+});
+
+describe('vibe places and not-your-vibe', () => {
+  const empty = (): RawData => ({
+    threads: [], likes: [], comments: [], saved: [], posts: [], stories: [], reels: [],
+    followers: [], following: [], adTopics: [], advertisers: 0,
+    collections: [], searches: [], seeMore: [], seeLess: [], found: [],
+  });
+
+  it('counts places and flags as travel only where asked', () => {
+    expect(themesOf('Norway 🇳🇴', true)).toEqual(new Set(['Travel']));
+    expect(themesOf('Montenegro', true)).toEqual(new Set(['Travel']));
+    expect(themesOf('Hecho en España').size).toBe(0);
+    expect(themesOf('unas ideas de plantilla natural').size).toBe(0);
+  });
+
+  it('leaves out of not-your-vibe what you also asked for more of', () => {
+    const d = empty();
+    d.seeMore = ['funny cat', 'funny dog', 'pasta night'];
+    d.seeLess = ['funny prank', 'football highlights'];
+    expect(computeVibe(d).notVibe).toEqual(['Sports']);
   });
 });
