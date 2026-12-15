@@ -98,8 +98,10 @@ export interface Stats {
     saved: number;
     sharesSent: number;
   };
-  topPeople: (Ranked & { sent: number })[];
-  shares: { sent: number; topTo?: Ranked; topFrom?: Ranked };
+  /** Busiest threads. `months` is messages per month, Jan–Dec. */
+  topPeople: (Ranked & { sent: number; months: number[] })[];
+  /** `exchange`: you and the person you sent most to, both directions. */
+  shares: { sent: number; topTo?: Ranked; topFrom?: Ranked; exchange?: { name: string; sent: number; received: number } };
   reply: { medianMinutes: number | null; samples: number; fastest?: { name: string; medianMinutes: number } };
   clock: {
     hours: number[];
@@ -107,9 +109,12 @@ export interface Stats {
     peakHour: number;
     nightShare: number;
     busiestWeekday: number;
+    /** Activity per weekday, Sunday first. */
+    weekdays: number[];
     busiestDate?: { date: string; count: number };
   };
-  likes: { total: number; top?: Ranked; perDay: number };
+  /** `days`: likes per day of the year, 1 January first. */
+  likes: { total: number; top?: Ranked; perDay: number; days: number[] };
   comments: { total: number; top?: Ranked };
   words: { emoji: Ranked[]; words: Ranked[] };
   made: { posts: number; stories: number; reels: number; bestMonth: number | null; months: number[] };
@@ -123,8 +128,10 @@ export interface Stats {
   ads: { advertisers: number };
   /** Themes that show up across saves, searches and "see more" reels. All time, not per year. */
   vibe: Vibe;
-  archetype: { name: string; blurb: string; tags: string[] };
+  archetype: { name: string; blurb: string; tags: string[]; icon: ArchetypeIcon; why: { value: string; label: string }[] };
 }
+
+export type ArchetypeIcon = 'chat' | 'play' | 'eye' | 'story' | 'bookmark' | 'flame' | 'star' | 'wave';
 
 /** Where a vibe theme was found. 'instagram' is Instagram's own topic list, in older exports. */
 export type VibeSource = 'saved' | 'searches' | 'reels' | 'instagram';

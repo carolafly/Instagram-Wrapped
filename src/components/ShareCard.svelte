@@ -2,7 +2,7 @@
   import { drawShareCard } from '../lib/sharecard';
   import type { Stats } from '../lib/types';
 
-  let { stats }: { stats: Stats } = $props();
+  let { stats, onreplay }: { stats: Stats; onreplay: () => void } = $props();
 
   let hideNames = $state(true);
   let url = $state<string | null>(null);
@@ -45,17 +45,13 @@
       <img src={url} alt="Your share image: a summary of your {stats.year} on Instagram" />
     {/if}
   </div>
-  <label class="toggle">
-    <input type="checkbox" bind:checked={hideNames} />
-    <span>Hide names on the image</span>
-  </label>
-  <div class="buttons">
-    {#if url}
-      <a class="btn btn-primary" href={url} download="gram-recap-{stats.year}.png">Save image</a>
-    {/if}
-    {#if canShareFiles}
-      <button class="btn btn-ghost" onclick={share}>Share</button>
-    {/if}
+  {#if url}
+    <a class="save" href={url} download="gram-recap-{stats.year}.png">Save image</a>
+  {/if}
+  <div class="quiet">
+    {#if canShareFiles}<button onclick={share}>Share…</button>{/if}
+    <button onclick={() => (hideNames = !hideNames)} aria-pressed={!hideNames}>{hideNames ? 'Show names' : 'Hide names'}</button>
+    <button onclick={onreplay}>Watch again</button>
   </div>
 </div>
 
@@ -64,37 +60,56 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.6cqh;
+    gap: 1.8cqh;
     width: 100%;
   }
   .preview {
-    height: 46cqh;
+    height: 60cqh;
+    max-width: 100%;
     aspect-ratio: 9 / 16;
-    border-radius: 16px;
+    border-radius: 18px;
     overflow: hidden;
     background: rgba(255, 255, 255, 0.06);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.14);
   }
   img {
     width: 100%;
     height: 100%;
     display: block;
   }
-  .toggle {
+  .save {
+    width: calc(60cqh * 9 / 16);
+    max-width: 100%;
+    min-height: 50px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: #0d0e0b;
+    font-weight: 700;
+    font-size: 17px;
+    text-decoration: none;
+  }
+  .save:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+  .quiet {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 6px;
+  }
+  .quiet button {
     min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--muted);
     font-weight: 600;
-    cursor: pointer;
+    font-size: 15px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
-  .toggle input {
-    width: 22px;
-    height: 22px;
-    accent-color: var(--accent);
-  }
-  .buttons {
-    display: flex;
-    gap: 10px;
+  .quiet button:hover {
+    color: var(--ink);
   }
 </style>

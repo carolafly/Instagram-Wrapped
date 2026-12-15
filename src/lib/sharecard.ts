@@ -77,63 +77,69 @@ export async function drawShareCard(s: Stats, hideNames: boolean): Promise<HTMLC
 
   const name = (x?: string) => (x ? (hideNames ? mask(x) : x) : '—');
   const t = s.totals;
-  const hero = t.dmsSent >= t.likes ? { n: t.dmsSent, label: 'messages sent' } : { n: t.likes, label: 'posts double-tapped' };
-  const other = hero.label === 'messages sent' ? { n: t.likes, label: 'Likes given' } : { n: t.dmsSent, label: 'Messages sent' };
-
-  ctx.textAlign = 'center';
+  const X = 96;
+  const MAXW = W - X * 2;
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  // Title
+  // Who and when
   ctx.fillStyle = p.accent;
-  fitFont(ctx, `My ${s.year} on Instagram`, DISPLAY, 400, 86, 900);
-  ctx.fillText(`My ${s.year} on Instagram`, W / 2, 640);
+  const who = s.username ? `@${s.username} · ${s.year}` : `My ${s.year}`;
+  fitFont(ctx, who, DISPLAY, 400, 56, MAXW);
+  ctx.fillText(who, X, 620);
 
-  // Hero number, glowing
+  // The personality, on up to two lines
+  const title = s.archetype.name;
   ctx.save();
-  ctx.shadowColor = rgba(p.accent, 0.55);
-  ctx.shadowBlur = 70;
-  fitFont(ctx, fmt(hero.n), DISPLAY, 400, 250, 940);
-  ctx.fillText(fmt(hero.n), W / 2, 900);
+  ctx.shadowColor = rgba(p.accent, 0.5);
+  ctx.shadowBlur = 60;
+  ctx.font = `400 132px ${DISPLAY}`;
+  const words = title.split(' ');
+  let lines = [title];
+  if (ctx.measureText(title).width > MAXW && words.length > 1) {
+    const cut = Math.ceil(words.length / 2);
+    lines = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+  }
+  const size = Math.min(...lines.map((l) => fitFont(ctx, l, DISPLAY, 400, 132, MAXW)));
+  ctx.font = `400 ${size}px ${DISPLAY}`;
+  lines.forEach((l, i) => ctx.fillText(l, X, 790 + i * size * 1.02));
   ctx.restore();
 
-  ctx.fillStyle = '#f2f1ea';
-  ctx.font = `600 46px ${BODY}`;
-  ctx.fillText(hero.label, W / 2, 985);
-
-  // Grid of stats
+  // Four big numbers
   const cells: [string, string][] = [
-    [other.label, fmt(other.n)],
-    ['Stories posted', fmt(t.stories)],
-    ['#1 person', name(s.topPeople[0]?.name)],
-    ['Peak hour', s.clock.total ? hourLabel(s.clock.peakHour) : '—'],
-    ['Most liked', name(s.likes.top?.name)],
-    ['Personality', s.archetype.name.replace(/^The /, '')],
+    [t.dmsSent ? fmt(t.dmsSent) : fmt(t.stories), t.dmsSent ? 'messages' : 'stories'],
+    [fmt(t.likes), 'likes'],
+    [s.clock.total ? hourLabel(s.clock.peakHour) : '—', 'your hour'],
+    [s.vibe.themes[0]?.name ?? fmt(t.posts + t.reels), s.vibe.themes[0] ? 'your vibe' : 'posts & reels'],
   ];
-  const colX = [300, 780];
-  cells.forEach(([label, value], i) => {
-    const x = colX[i % 2];
-    const y = 1140 + Math.floor(i / 2) * 180;
-    ctx.fillStyle = '#b9b8ae';
-    ctx.font = `600 34px ${BODY}`;
-    ctx.fillText(label, x, y);
-    ctx.fillStyle = p.accent;
-    fitFont(ctx, value, DISPLAY, 400, 62, 440);
-    ctx.fillText(value, x, y + 74);
+  const top = 790 + lines.length * size * 1.02 + 150;
+  cells.forEach(([value, label], i) => {
+    const x = X + (i % 2) * (MAXW / 2 + 20);
+    const y = top + Math.floor(i / 2) * 250;
+    ctx.fillStyle = '#f2f1ea';
+    fitFont(ctx, value, DISPLAY, 400, 104, MAXW / 2 - 30);
+    ctx.fillText(value, x, y);
+    ctx.fillStyle = '#c9c5bc';
+    ctx.font = `600 44px ${BODY}`;
+    ctx.fillText(label, x, y + 62);
   });
 
+  // #1 person
+  if (s.topPeople[0]) {
+    ctx.fillStyle = '#c9c5bc';
+    ctx.font = `600 44px ${BODY}`;
+    ctx.fillText('#1 person', X, 1640);
+    ctx.fillStyle = p.accent;
+    fitFont(ctx, name(s.topPeople[0].name), DISPLAY, 400, 76, MAXW);
+    ctx.fillText(name(s.topPeople[0].name), X, 1730);
+  }
+
   // Footer
-  ctx.fillStyle = p.accent;
-  ctx.beginPath();
-  ctx.arc(116, 1790, 34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0d0e0b';
-  ctx.beginPath();
-  ctx.arc(116, 1790, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#f2f1ea';
+  ctx.fillStyle = '#a8a49b';
   ctx.font = `400 40px ${DISPLAY}`;
-  ctx.fillText('GRAM RECAP', W - 96, 1806);
+  ctx.letterSpacing = '6px';
+  ctx.fillText('GRAM RECAP', X, 1840);
+  ctx.letterSpacing = '0px';
 
   return canvas;
 }

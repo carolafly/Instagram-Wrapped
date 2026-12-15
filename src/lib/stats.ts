@@ -1,5 +1,6 @@
-import type { Interaction, RawData, Ranked, Stats } from './types';
+import type { ArchetypeIcon, Interaction, RawData, Ranked, Stats } from './types';
 import { computeVibe, themesOf } from './vibe';
+import { hourLabel } from './format';
 
 /** Years that have any activity, newest first. */
 export function availableYears(d: RawData): number[] {
@@ -86,7 +87,7 @@ export function computeStats(d: RawData, year: number): Stats {
   // Messages
   let dmsSent = 0;
   let dmsReceived = 0;
-  const people: (Ranked & { sent: number })[] = [];
+  const people: (Ranked & { sent: number; months: number[] })[] = [];
   const sharesTo = new Map<string, number>();
   const sharesFrom = new Map<string, number>();
   const replyGaps: number[] = [];
@@ -97,6 +98,7 @@ export function computeStats(d: RawData, year: number): Stats {
   for (const th of d.threads) {
     let sent = 0;
     let total = 0;
+    const perMonth = new Array<number>(12).fill(0);
     const gaps: number[] = [];
     let prev: { t: number; me: boolean } | undefined;
     for (const m of th.msgs) {
@@ -105,6 +107,7 @@ export function computeStats(d: RawData, year: number): Stats {
         continue;
       }
       total++;
+      perMonth[new Date(m.t).getMonth()]++;
       if (m.me) {
         sent++;
         activity.push(m.t);
@@ -121,7 +124,7 @@ export function computeStats(d: RawData, year: number): Stats {
     }
     dmsSent += sent;
     dmsReceived += total - sent;
-    if (total) people.push({ name: th.title, count: total, sent });
+    if (total) people.push({ name: th.title, count: total, sent, months: perMonth });
     replyGaps.push(...gaps);
     const med = median(gaps);
     if (gaps.length >= 15 && med !== null && (!fastest || med < fastest.medianMinutes)) {
@@ -146,6 +149,14 @@ export function computeStats(d: RawData, year: number): Stats {
   const peakHour = hours.indexOf(Math.max(...hours));
   const night = [22, 23, 0, 1, 2, 3, 4].reduce((s, h) => s + hours[h], 0);
   const busiest = top(dates);
+
+  // Likes per day of the year, for the calendar
+  const likeDays = new Array<number>(Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000)).fill(0);
+  for (const l of likes) {
+    const dt = new Date(l.t);
+    const i = Math.round((Date.UTC(year, dt.getMonth(), dt.getDate()) - Date.UTC(year, 0, 1)) / 86400000);
+    if (i >= 0 && i < likeDays.length) likeDays[i]++;
+  }
 
   // Words and emoji you typed
   const emoji = new Map<string, number>();
@@ -193,6 +204,10 @@ export function computeStats(d: RawData, year: number): Stats {
       sent: [...sharesTo.values()].reduce((a, b) => a + b, 0),
       topTo: top(sharesTo),
       topFrom: top(sharesFrom),
+      exchange: (() => {
+        const to = top(sharesTo);
+        return to ? { name: to.name, sent: to.count, received: sharesFrom.get(to.name) ?? 0 } : undefined;
+      })(),
     },
     reply: { medianMinutes: median(replyGaps), samples: replyGaps.length, fastest },
     clock: {
@@ -201,11 +216,12 @@ export function computeStats(d: RawData, year: number): Stats {
       peakHour,
       nightShare: activity.length ? night / activity.length : 0,
       busiestWeekday: weekdays.indexOf(Math.max(...weekdays)),
+      weekdays,
       busiestDate: busiest ? { date: busiest.name, count: busiest.count } : undefined,
     },
-    likes: { total: likes.length, top: top(countBy(likes, (l) => l.owner)), perDay: likes.length / daysSoFar },
+    likes: { total: likes.length, top: top(countBy(likes, (l) => l.owner)), perDay: likes.length / daysSoFar, days: likeDays },
     comments: { total: comments.length, top: top(countBy(comments, (c) => c.owner)) },
-    words: { emoji: topN(emoji, 5), words: topN(words, 5) },
+    words: { emoji: topN(emoji, 5), words: topN(words, 10) },
     made: {
       posts: posts.length,
       stories: stories.length,
@@ -233,7 +249,7 @@ export function computeStats(d: RawData, year: number): Stats {
     reposts: repostStats(yearOf(d.reposts)),
     ads: { advertisers: d.advertisers },
     vibe: computeVibe(d),
-    archetype: { name: '', blurb: '', tags: [] },
+    archetype: { name: '', blurb: '', tags: [], icon: 'wave', why: [] },
   };
   stats.archetype = archetype(stats);
   return stats;
@@ -266,46 +282,71 @@ function repostStats(reposts: Interaction[]): Stats['reposts'] {
 export function archetype(s: Stats): Stats['archetype'] {
   const t = s.totals;
   const made = t.posts + t.reels;
-  const candidates: { name: string; score: number; blurb: string }[] = [
+  const top1 = s.topPeople[0];
+  // Lines that can back up any persona: "because" evidence, most telling first.
+  const line = (value: number | string, label: string) => ({ value: typeof value === 'number' ? fmt(value) : value, label });
+  const night = s.clock.total ? line(`${Math.round(s.clock.nightShare * 100)}%`, 'of your activity was after 10 pm') : null;
+  const peak = s.clock.total ? line(hourLabel(s.clock.peakHour), 'was your busiest hour') : null;
+  const candidates: { name: string; score: number; blurb: string; icon: ArchetypeIcon; why: ({ value: string; label: string } | null)[] }[] = [
     {
       name: 'The Group-chat CEO',
       score: t.dmsSent / 3000 + (made < 30 ? 0.3 : 0),
-      blurb: `You post rarely but you run the DMs: ${fmt(t.dmsSent)} messages sent.`,
+      blurb: 'You post rarely but you run the DMs.',
+      icon: 'chat',
+      why: [line(t.dmsSent, 'messages sent'), top1 ? line(top1.count, `messages with ${top1.name}`) : null, line(made, 'posts and reels, total')],
     },
     {
       name: 'The Reel Dealer',
       score: t.sharesSent / 250,
-      blurb: `${fmt(t.sharesSent)} posts and reels forwarded. Your friends' feeds are mostly you.`,
+      blurb: "Your friends' feeds are mostly you.",
+      icon: 'play',
+      why: [line(t.sharesSent, 'posts and reels forwarded'), s.shares.topTo ? line(s.shares.topTo.count, `to ${s.shares.topTo.name}`) : null, line(t.dmsSent, 'messages sent')],
     },
     {
       name: 'The Silent Scroller',
       score: t.likes / 5000 + (made + t.stories < 20 ? 0.3 : 0),
-      blurb: `${fmt(t.likes)} likes, barely a post. You see everything and say nothing.`,
+      blurb: 'You see everything and say nothing.',
+      icon: 'eye',
+      why: [line(t.likes, 'likes given'), line(made + t.stories, 'things you posted'), line(t.comments, 'comments')],
     },
     {
       name: 'The Storyteller',
       score: t.stories / 150,
-      blurb: `${fmt(t.stories)} stories. Your followers know what you had for lunch.`,
+      blurb: 'Your followers know what you had for lunch.',
+      icon: 'story',
+      why: [line(t.stories, 'stories posted'), line(made, 'posts and reels'), peak],
     },
     {
       name: 'The Curator',
       score: t.saved / 250,
-      blurb: `${fmt(t.saved)} posts saved for later. Later is a big day for you.`,
+      blurb: 'Later is a big day for you.',
+      icon: 'bookmark',
+      why: [line(t.saved, 'posts saved for later'), s.saved.top ? line(s.saved.top.count, `from @${s.saved.top.name}`) : null, line(t.likes, 'likes given')],
     },
     {
       name: 'The Hype Machine',
       score: t.comments / 300,
-      blurb: `${fmt(t.comments)} comments. Every comment section is better with you in it.`,
+      blurb: 'Every comment section is better with you in it.',
+      icon: 'flame',
+      why: [line(t.comments, 'comments left'), s.comments.top ? line(s.comments.top.count, `on @${s.comments.top.name}`) : null, line(t.likes, 'likes given')],
     },
     {
       name: 'The Main Character',
       score: made / 40,
-      blurb: `${fmt(made)} posts and reels. The grid is your stage.`,
+      blurb: 'The grid is your stage.',
+      icon: 'star',
+      why: [line(made, 'posts and reels'), line(t.stories, 'stories'), peak],
     },
   ];
   let best = candidates.sort((a, b) => b.score - a.score)[0];
   if (best.score < 0.25) {
-    best = { name: 'The Casual Cruiser', score: 0, blurb: 'In, out, no drama. Instagram is a hobby, not a lifestyle.' };
+    best = {
+      name: 'The Casual Cruiser',
+      score: 0,
+      blurb: 'In, out, no drama. Instagram is a hobby, not a lifestyle.',
+      icon: 'wave',
+      why: [line(t.likes, 'likes given'), line(t.dmsSent, 'messages sent'), peak],
+    };
   }
 
   const tags: string[] = [];
@@ -316,7 +357,11 @@ export function archetype(s: Stats): Stats['archetype'] {
   if (t.likes > 3000 && best.name !== 'The Silent Scroller') tags.push('Double-tapper');
   if (t.stories > 100 && best.name !== 'The Storyteller') tags.push('Story regular');
   if (t.dmsSent > 2000 && best.name !== 'The Group-chat CEO') tags.push('Chatterbox');
-  return { name: best.name, blurb: best.blurb, tags: tags.slice(0, 3) };
+
+  // Three reasons; a night-owl line replaces the weakest one when it's true.
+  let why = best.why.filter((w): w is { value: string; label: string } => w !== null);
+  if (night && s.clock.nightShare > 0.3 && why.length >= 3) why = [why[0], why[1], night];
+  return { name: best.name, blurb: best.blurb, tags: tags.slice(0, 3), icon: best.icon, why: why.slice(0, 3) };
 }
 
 export function fmt(n: number): string {

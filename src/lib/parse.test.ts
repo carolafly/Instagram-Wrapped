@@ -164,6 +164,15 @@ describe('stats', () => {
     expect(s.words.emoji.length).toBeGreaterThan(0);
     expect(s.made.bestMonth).not.toBeNull();
     expect(s.circle.mutuals).toBe(410);
+    // Counts behind the charts add up to their totals.
+    expect(s.topPeople[0].months.reduce((a, b) => a + b, 0)).toBe(s.topPeople[0].count);
+    expect(s.clock.weekdays.reduce((a, b) => a + b, 0)).toBe(s.clock.total);
+    expect(s.likes.days).toHaveLength(365);
+    expect(s.likes.days.reduce((a, b) => a + b, 0)).toBe(s.totals.likes);
+    expect(s.shares.exchange?.name).toBe(s.shares.topTo?.name);
+    expect(s.words.words.length).toBeGreaterThan(5);
+    expect(s.archetype.why).toHaveLength(3);
+    expect(buildSlides(s).map((x) => x.id)).not.toContain('comments');
     expect(s.archetype.name).toMatch(/^The /);
     expect(s.vibe.themes[0]).toEqual({ name: 'Food', from: ['saved', 'searches', 'reels'] });
     expect(s.vibe.themes.map((t) => t.name)).toEqual(expect.arrayContaining(['Travel', 'Pets & animals']));
@@ -175,7 +184,7 @@ describe('stats', () => {
     expect(s.soundtrack.songs).toHaveLength(5);
     expect(s.reposts.total).toBe(24);
     expect(s.reposts.top?.name).toBe('daily.dough.bakery');
-    expect(buildSlides(s).map((x) => x.id)).toEqual(expect.arrayContaining(['storyCrush', 'soundtrack', 'reposts']));
+    expect(buildSlides(s).map((x) => x.id)).toEqual(expect.arrayContaining(['storyCrush', 'soundtrack', 'saved']));
     const ids = buildSlides(s).map((x) => x.id);
     expect(ids.indexOf('vibe')).toBeGreaterThan(ids.indexOf('circle'));
     expect(ids.indexOf('vibe')).toBeLessThan(ids.indexOf('ads'));
