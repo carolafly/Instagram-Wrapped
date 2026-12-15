@@ -1,4 +1,4 @@
-import { PALETTES } from './palettes';
+import { PALETTES, type Palette } from './palettes';
 import { fmt, hourLabel, mask } from './format';
 import type { Stats } from './types';
 
@@ -36,32 +36,50 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, family: string, we
   return s;
 }
 
-/** A 9:16 summary image, drawn entirely on this device. */
-export async function drawShareCard(s: Stats, hideNames: boolean): Promise<HTMLCanvasElement> {
-  await Promise.all([
-    document.fonts.load(`400 100px ${DISPLAY}`),
-    document.fonts.load(`600 40px ${BODY}`),
-    document.fonts.load(`700 40px ${BODY}`),
-  ]);
+export type ShareKind = 'summary' | 'personality' | 'person' | 'inner' | 'clock' | 'words' | 'vibe';
 
-  const p = PALETTES.lime;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
+/** The images you can save, in the order the picker shows them. `names`: shows other people's names. */
+export const SHARE_KINDS: { id: ShareKind; label: string; names: boolean; available: (s: Stats) => boolean }[] = [
+  { id: 'summary', label: 'Summary', names: true, available: () => true },
+  { id: 'personality', label: 'Personality', names: false, available: () => true },
+  { id: 'person', label: '#1 person', names: true, available: (s) => s.topPeople.length > 0 },
+  { id: 'inner', label: 'Inner circle', names: true, available: (s) => s.topPeople.length > 1 },
+  { id: 'clock', label: 'Your hours', names: false, available: (s) => s.clock.total > 0 },
+  { id: 'words', label: 'Your words', names: false, available: (s) => s.words.words.length + s.words.emoji.length > 0 },
+  { id: 'vibe', label: 'Your vibe', names: false, available: (s) => s.vibe.themes.length > 0 },
+];
 
-  // Ground and glow
+const PALETTE_OF: Record<ShareKind, Palette> = {
+  summary: PALETTES.lime,
+  personality: PALETTES.pink,
+  person: PALETTES.orange,
+  inner: PALETTES.lavender,
+  clock: PALETTES.lavender,
+  words: PALETTES.orange,
+  vibe: PALETTES.lavender,
+};
+
+const X = 96;
+const MAXW = W - X * 2;
+const INK = '#f2f1ea';
+const MUTED = '#c9c5bc';
+const MONTH_LETTERS = 'JFMAMJJASOND'.split('');
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Near-black, a glow across the top, and film grain. */
+function ground(ctx: CanvasRenderingContext2D, p: Palette) {
+  const c = (i: number) => p.blobs[i % p.blobs.length];
   ctx.fillStyle = '#0d0e0b';
   ctx.fillRect(0, 0, W, H);
-  blob(ctx, 120, 120, 560, 300, p.blobs[0]);
-  blob(ctx, 640, 60, 600, 280, p.blobs[1]);
-  blob(ctx, 980, 260, 420, 220, p.blobs[2]);
-  blob(ctx, 380, 300, 420, 160, p.blobs[3]);
-  blob(ctx, 860, 420, 520, 180, p.blobs[4]);
-  blob(ctx, W / 2, H + 120, 900, 420, p.blobs[4]);
+  blob(ctx, 120, 120, 560, 300, c(0));
+  blob(ctx, 640, 60, 600, 280, c(1));
+  blob(ctx, 980, 260, 420, 220, c(2));
+  blob(ctx, 380, 300, 420, 160, c(3));
+  blob(ctx, 860, 420, 520, 180, c(4));
+  blob(ctx, W / 2, H + 120, 900, 420, c(4));
   blob(ctx, W / 2, 900, 700, 260, '#1a1d12');
 
-  // Grain
   const n = document.createElement('canvas');
   n.width = n.height = 256;
   const nctx = n.getContext('2d')!;
@@ -74,11 +92,131 @@ export async function drawShareCard(s: Stats, hideNames: boolean): Promise<HTMLC
   nctx.putImageData(img, 0, 0);
   ctx.fillStyle = ctx.createPattern(n, 'repeat')!;
   ctx.fillRect(0, 0, W, H);
+}
 
+/** Splits text into lines that fit, at the largest size up to `size` that keeps it to `maxLines`. */
+function fitLines(ctx: CanvasRenderingContext2D, text: string, family: string, size: number, maxWidth: number, maxLines = 2) {
+  const words = text.split(' ');
+  for (let s = size; s >= 24; s -= 4) {
+    ctx.font = `400 ${s}px ${family}`;
+    const lines: string[] = [];
+    let line = '';
+    for (const w of words) {
+      const next = line ? `${line} ${w}` : w;
+      if (ctx.measureText(next).width <= maxWidth || !line) line = next;
+      else {
+        lines.push(line);
+        line = w;
+      }
+    }
+    lines.push(line);
+    if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxWidth)) return { lines, size: s };
+  }
+  return { lines: [text], size: fitFont(ctx, text, family, 400, 24, maxWidth) };
+}
+
+function glowText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, blur = 60) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = rgba(color, 0.5);
+  ctx.shadowBlur = blur;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, Math.max(0, w), h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function title(ctx: CanvasRenderingContext2D, text: string, color: string, y = 560) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = color;
+  fitFont(ctx, text, DISPLAY, 400, 84, MAXW);
+  ctx.fillText(text, W / 2, y);
+}
+
+function footer(ctx: CanvasRenderingContext2D, s: Stats) {
+  ctx.textAlign = 'left';
+  ctx.fillStyle = MUTED;
+  ctx.font = `600 40px ${BODY}`;
+  ctx.fillText(s.username ? `@${s.username} · ${s.year}` : String(s.year), X, 1840);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#a8a49b';
+  ctx.font = `400 36px ${DISPLAY}`;
+  ctx.letterSpacing = '6px';
+  ctx.fillText('GRAM RECAP', W - X + 6, 1840);
+  ctx.letterSpacing = '0px';
+}
+
+/** Vertical bars with letters under them; the peak is lit. */
+function barStrip(ctx: CanvasRenderingContext2D, values: number[], labels: string[], peak: number, top: number, height: number, accent: string) {
+  const gap = 14;
+  const bw = (MAXW - gap * (values.length - 1)) / values.length;
+  const max = Math.max(1, ...values);
+  values.forEach((v, i) => {
+    const h = Math.max(6, (v / max) * height);
+    const x = X + i * (bw + gap);
+    ctx.beginPath();
+    ctx.roundRect(x, top + height - h, bw, h, [10, 10, 0, 0]);
+    ctx.fillStyle = i === peak ? accent : rgba(accent, 0.4);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = i === peak ? accent : MUTED;
+    ctx.font = `${i === peak ? 700 : 600} 40px ${BODY}`;
+    ctx.fillText(labels[i], x + bw / 2, top + height + 56);
+  });
+}
+
+function rate(s: Stats, n: number) {
+  const now = new Date();
+  const days = s.year === now.getFullYear() ? Math.max(1, Math.ceil((now.getTime() - new Date(s.year, 0, 1).getTime()) / 86400000)) : 365;
+  const daily = n / days;
+  return daily >= 1 ? `about ${fmt(Math.round(daily))} a day` : `about ${fmt(Math.round(daily * 7))} a week`;
+}
+
+const STARBURST = new Path2D('M75 4l15 18 23-4 4 23 20 12-11 21 11 21-20 12-4 23-23-4-15 18-15-18-23 4-4-23-20-12 11-21-11-21 20-12 4-23 23 4z');
+const ICONS: Record<string, string> = {
+  chat: 'M4 5h16v11H9l-5 4z',
+  play: 'M8 5v14l11-7z',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z',
+  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  flame: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z',
+  star: 'M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z',
+  wave: 'M3 14c3-4 5-4 7 0s4 4 7 0 4-2 4-2',
+};
+
+/** A 9:16 image of one part of your recap, drawn entirely on this device. */
+export async function drawShareCard(s: Stats, hideNames: boolean, kind: ShareKind = 'summary'): Promise<HTMLCanvasElement> {
+  await Promise.all([
+    document.fonts.load(`400 100px ${DISPLAY}`),
+    document.fonts.load(`600 40px ${BODY}`),
+    document.fonts.load(`700 40px ${BODY}`),
+  ]);
+
+  const p = PALETTE_OF[kind];
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ground(ctx, p);
+  ctx.textBaseline = 'alphabetic';
   const name = (x?: string) => (x ? (hideNames ? mask(x) : x) : '—');
+
+  if (kind === 'summary') drawSummary(ctx, s, p, name);
+  else {
+    ({ personality: drawPersonality, person: drawPerson, inner: drawInner, clock: drawClock, words: drawWords, vibe: drawVibe })[kind](ctx, s, p, name);
+    footer(ctx, s);
+  }
+  return canvas;
+}
+
+type Drawer = (ctx: CanvasRenderingContext2D, s: Stats, p: Palette, name: (x?: string) => string) => void;
+
+const drawSummary: Drawer = (ctx, s, p, name) => {
   const t = s.totals;
-  const X = 96;
-  const MAXW = W - X * 2;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
@@ -141,5 +279,226 @@ export async function drawShareCard(s: Stats, hideNames: boolean): Promise<HTMLC
   ctx.fillText('GRAM RECAP', X, 1840);
   ctx.letterSpacing = '0px';
 
-  return canvas;
-}
+};
+
+const drawPersonality: Drawer = (ctx, s, p) => {
+  const a = s.archetype;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = MUTED;
+  ctx.font = `600 48px ${BODY}`;
+  ctx.fillText('My Instagram personality', W / 2, 540);
+
+  // Badge: a starburst with the persona's icon
+  ctx.save();
+  ctx.translate(W / 2 - 170, 600);
+  ctx.scale(340 / 150, 340 / 150);
+  ctx.fillStyle = p.accent;
+  ctx.shadowColor = rgba(p.accent, 0.5);
+  ctx.shadowBlur = 40;
+  ctx.fill(STARBURST);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(W / 2 - 72, 770 - 72);
+  ctx.scale(6, 6);
+  ctx.strokeStyle = '#0d0e0b';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (a.icon === 'story') {
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(12, 12, 8, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.stroke(new Path2D(ICONS[a.icon] ?? ICONS.wave));
+    if (a.icon === 'eye') {
+      ctx.beginPath();
+      ctx.arc(12, 12, 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  const { lines, size } = fitLines(ctx, a.name, DISPLAY, 124, MAXW, 2);
+  ctx.font = `400 ${size}px ${DISPLAY}`;
+  lines.forEach((l, i) => glowText(ctx, l, W / 2, 1090 + i * size * 1.02, p.accent));
+  let y = 1090 + (lines.length - 1) * size * 1.02 + 90;
+  ctx.fillStyle = INK;
+  fitFont(ctx, a.blurb, BODY, 600, 46, MAXW);
+  ctx.fillText(a.blurb, W / 2, y);
+
+  y += 70;
+  ctx.textAlign = 'left';
+  for (const w of a.why) {
+    roundRect(ctx, X, y, MAXW, 112, 24, 'rgba(255,255,255,0.07)');
+    ctx.fillStyle = p.accent;
+    fitFont(ctx, w.value, DISPLAY, 400, 52, 230);
+    ctx.fillText(w.value, X + 36, y + 74);
+    ctx.fillStyle = INK;
+    fitFont(ctx, w.label, BODY, 600, 40, MAXW - 320);
+    ctx.fillText(w.label, X + 290, y + 70);
+    y += 132;
+  }
+};
+
+const drawPerson: Drawer = (ctx, s, p, name) => {
+  const top = s.topPeople[0];
+  title(ctx, 'My #1 person', p.accent);
+  ctx.textAlign = 'center';
+  const { lines, size } = fitLines(ctx, name(top.name), DISPLAY, 110, MAXW, 2);
+  ctx.fillStyle = INK;
+  ctx.font = `400 ${size}px ${DISPLAY}`;
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, 720 + i * size * 1.02));
+  let y = 720 + (lines.length - 1) * size * 1.02;
+  fitFont(ctx, fmt(top.count), DISPLAY, 400, 230, MAXW);
+  glowText(ctx, fmt(top.count), W / 2, y + 270, p.accent, 70);
+  ctx.fillStyle = INK;
+  ctx.font = `600 46px ${BODY}`;
+  ctx.fillText(`messages in ${s.year} · ${rate(s, top.count)}`, W / 2, y + 350);
+
+  // Who sent more
+  y += 470;
+  const theirs = top.count - top.sent;
+  ctx.font = `700 42px ${BODY}`;
+  ctx.textAlign = 'left';
+  ctx.fillText(`Me ${fmt(top.sent)}`, X, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${name(top.name.split(/\s+/)[0])} ${fmt(theirs)}`, W - X, y);
+  const mine = (MAXW - 8) * (top.sent / Math.max(1, top.count));
+  ctx.beginPath();
+  ctx.roundRect(X, y + 30, mine, 36, [18, 0, 0, 18]);
+  ctx.fillStyle = p.accent;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(X + mine + 8, y + 30, MAXW - 8 - mine, 36, [0, 18, 18, 0]);
+  ctx.fillStyle = '#ff6a6a';
+  ctx.fill();
+
+  const peak = top.months.indexOf(Math.max(...top.months));
+  barStrip(ctx, top.months, MONTH_LETTERS, peak, y + 150, 220, p.accent);
+};
+
+const drawInner: Drawer = (ctx, s, p, name) => {
+  title(ctx, 'My inner circle', p.accent);
+  const max = Math.max(1, s.topPeople[0].count);
+  let y = 680;
+  s.topPeople.slice(0, 5).forEach((person, i) => {
+    roundRect(ctx, X, y, MAXW, 150, 28, i === 0 ? rgba(p.accent, 0.16) : 'rgba(255,255,255,0.06)');
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(X, y, MAXW, 150, 28);
+    ctx.clip();
+    ctx.fillStyle = rgba(p.accent, 0.25);
+    ctx.fillRect(X, y, MAXW * (person.count / max), 150);
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = p.accent;
+    ctx.font = `400 60px ${DISPLAY}`;
+    ctx.fillText(String(i + 1), X + 40, y + 96);
+    ctx.fillStyle = INK;
+    fitFont(ctx, name(person.name), BODY, 700, 52, MAXW - 360);
+    ctx.fillText(name(person.name), X + 130, y + 94);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = MUTED;
+    ctx.font = `600 44px ${BODY}`;
+    ctx.fillText(fmt(person.count), W - X - 40, y + 92);
+    y += 172;
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = MUTED;
+  ctx.font = `600 40px ${BODY}`;
+  ctx.fillText(`Messages in ${s.year}, groups included`, W / 2, y + 60);
+};
+
+const drawClock: Drawer = (ctx, s, p) => {
+  title(ctx, 'When I’m on', p.accent);
+  const cx = W / 2;
+  const cy = 950;
+  const max = Math.max(1, ...s.clock.hours);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 28;
+  s.clock.hours.forEach((v, h) => {
+    const a = ((h / 24) * 360 - 90) * (Math.PI / 180);
+    const r0 = 180;
+    const len = 30 + (v / max) * 190;
+    ctx.strokeStyle = h === s.clock.peakHour ? '#ffffff' : rgba(p.accent, 0.5);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len));
+    ctx.stroke();
+  });
+  ctx.textAlign = 'center';
+  ctx.font = `400 96px ${DISPLAY}`;
+  glowText(ctx, hourLabel(s.clock.peakHour), cx, cy + 30, p.accent);
+  ctx.fillStyle = MUTED;
+  ctx.font = `600 40px ${BODY}`;
+  ctx.fillText('my hour', cx, cy + 90);
+
+  ctx.fillStyle = INK;
+  ctx.font = `600 46px ${BODY}`;
+  ctx.fillText(`${Math.round(s.clock.nightShare * 100)}% of it between 10 pm and 5 am`, W / 2, 1330);
+  const week = WEEK.map((d) => s.clock.weekdays[d]);
+  barStrip(ctx, week, WEEK.map((d) => WEEKDAY[d]), WEEK.indexOf(s.clock.busiestWeekday), 1420, 200, p.accent);
+};
+
+const drawWords: Drawer = (ctx, s, p) => {
+  title(ctx, 'My words', p.accent);
+  ctx.textAlign = 'center';
+  const words = s.words.words.slice(0, 6);
+  const max = Math.max(1, words[0]?.count ?? 1);
+  let y = 700;
+  words.forEach((w, i) => {
+    const size = fitFont(ctx, w.name, DISPLAY, 400, Math.round(70 + 90 * Math.pow(w.count / max, 0.8)), MAXW);
+    y += size * 1.02;
+    if (i % 2 === 0) glowText(ctx, w.name, W / 2, y, p.accent, 40);
+    else {
+      ctx.fillStyle = INK;
+      ctx.fillText(w.name, W / 2, y);
+    }
+  });
+  const emoji = s.words.emoji.slice(0, 5);
+  if (emoji.length) {
+    const top = Math.max(y + 110, 1500);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(X, top - 100, MAXW, 2);
+    const step = MAXW / emoji.length;
+    emoji.forEach((e, i) => {
+      const x = X + step * (i + 0.5);
+      ctx.font = `90px ${BODY}`;
+      ctx.fillText(e.name, x, top + 20);
+      ctx.fillStyle = MUTED;
+      ctx.font = `600 40px ${BODY}`;
+      ctx.fillText(fmt(e.count), x, top + 90);
+      ctx.fillStyle = INK;
+    });
+  }
+};
+
+const drawVibe: Drawer = (ctx, s, p) => {
+  title(ctx, 'My vibe', p.accent);
+  ctx.textAlign = 'center';
+  let y = 700;
+  s.vibe.themes.slice(0, 5).forEach((t, i) => {
+    const size = fitFont(ctx, t.name, DISPLAY, 400, 130 - i * 14, MAXW);
+    y += size * 1.1;
+    if (i % 2 === 0) glowText(ctx, t.name, W / 2, y, p.accent, 40);
+    else {
+      ctx.fillStyle = INK;
+      ctx.fillText(t.name, W / 2, y);
+    }
+  });
+  if (s.vibe.notVibe.length) {
+    y = Math.max(y + 130, 1450);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(X, y - 70, MAXW, 2);
+    ctx.fillStyle = MUTED;
+    ctx.font = `700 40px ${BODY}`;
+    ctx.fillText('Not my vibe', W / 2, y);
+    const text = s.vibe.notVibe.join(' · ');
+    const size = fitFont(ctx, text, DISPLAY, 400, 60, MAXW);
+    ctx.fillText(text, W / 2, y + size + 30);
+    const w = ctx.measureText(text).width;
+    ctx.fillStyle = rgba(p.accent, 0.85);
+    ctx.fillRect(W / 2 - w / 2, y + size + 30 - size * 0.32, w, 5);
+  }
+};
