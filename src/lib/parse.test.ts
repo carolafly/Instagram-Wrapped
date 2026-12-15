@@ -23,6 +23,28 @@ describe('encoding', () => {
   });
 });
 
+describe('shared-collection notices', () => {
+  it('are dropped from messages entirely, but real messages about collections stay', async () => {
+    const msg = (content: string, i: number) => ({ sender_name: 'Sam Sample', timestamp_ms: 1750000000000 + i, content });
+    const data = await extract(
+      asFiles({
+        'your_instagram_activity/messages/inbox/alex_1/message_1.json': {
+          participants: [{ name: 'Alex' }, { name: 'Sam Sample' }],
+          title: 'Alex',
+          messages: [
+            msg('You added to a collection: Feeding the Chilly', 1),
+            msg('Alex added to a collection: Recipes', 2),
+            msg('You created a collection: Wedding ideas', 3),
+            msg('Añadiste a una colección: Viajes', 4),
+            msg('my record collection is out of control', 5),
+          ],
+        },
+      }),
+    );
+    expect(data.threads[0].msgs.map((m) => m.text)).toEqual(['my record collection is out of control']);
+  });
+});
+
 describe('classify', () => {
   it('finds files by name wherever Meta put them', () => {
     expect(classify('your_instagram_activity/likes/liked_posts.json')).toBe('likes');

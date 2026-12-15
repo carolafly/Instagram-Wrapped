@@ -57,9 +57,16 @@ const STOPWORDS = new Set(
     'all can get got out now too how when who why she her him his they them then there their our was were will would ' +
     'one about from been did does dont don\'t don’t i\'m i’m im youre you\'re you’re thats that\'s that’s okay haha hahah ' +
     'also some more much very really here need know think going want see say said let let\'s let’s cause because ' +
+    'these those this time thing things good well sure right still even only way back over into could should has had ' +
+    'make made take come look day today tomorrow yesterday than any other where which while after before again ' +
+    'gonna wanna next ' +
+    'así ahora aquí algo nada vale bueno buena hace hacer voy vas van está estoy estás ella ellos ellas mucho mucha ' +
+    'tan mejor día dia vez ver son era fue has nos les mis tus sus ese esa esos esas ese otro otra luego entonces ' +
+    'solo sólo sin sobre tambien hoy mañana ayer creo dice digo dijo cosa cosas tiempo igual siempre nunca ' +
     'que los las del por para con una uno pero como más mas muy esta este esto eso está están ' +
     'sí también todo todos hay jaja jajaja jajajaja porque cuando donde quien ser estar tengo tiene bien ' +
-    'und der die das ist nicht ich mit auf den ein eine sie aber auch noch'
+    'und der die das ist nicht ich mit auf den ein eine sie aber auch noch ' +
+    'mal dann schon wenn oder war hab habe bin bist wir ihr was wie gut jetzt nur sehr mehr'
   ).split(/\s+/),
 );
 

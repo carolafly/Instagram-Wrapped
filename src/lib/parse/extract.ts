@@ -215,6 +215,11 @@ function timestamps(json: Json): number[] {
 const SYSTEM_MESSAGE =
   /^(liked a message|.* sent an attachment\.?|you sent an attachment\.?|reacted .* to your message.*|.* replied to your story|you replied to their story|.* mentioned you in their story|.* started a video chat|video chat ended|.* missed a video chat|.* changed the group photo|.* named the group .*|.* added .* to the group|.* left the group\.?|.* sent a voice message\.?|this message was unsent\.?)$/i;
 
+// Notices Instagram posts in a chat when someone changes a collection shared there
+// ("You added to a collection: Recipes"). Nobody typed them, so they aren't messages at all.
+const COLLECTION_EVENT =
+  /^.{0,60}\b(added (it )?to|created|removed (it )?from|renamed|deleted|saved (it )?to) (a |the |your |their )?(shared )?collection\b|^.{0,60}\b(a[nñ]adi[oó]?|añadiste|has añadido|ha añadido|cre[oó]|creaste|elimin[oó]|eliminaste|guard[oó]|guardaste)\b.{0,20}\bcolecci[oó]n\b/i;
+
 interface RawThread {
   id: string;
   title: string;
@@ -308,6 +313,7 @@ export async function extract(files: ExportFile[], onProgress?: ExtractProgress)
           const ts = toMs(m?.timestamp_ms);
           if (!ts || typeof m.sender_name !== 'string') continue;
           const content = typeof m.content === 'string' ? m.content : undefined;
+          if (content && COLLECTION_EVENT.test(content)) continue;
           const share = Boolean(m.share?.link || m.share?.original_content_owner);
           t.msgs.push({
             sender: m.sender_name,
