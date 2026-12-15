@@ -27,7 +27,7 @@ You can check this yourself: load the page, turn on airplane mode, then use it. 
 
 1. In Instagram, go to **Accounts Center → Your information and permissions → Download your information**.
 2. Choose **Download or transfer information**, then your Instagram account and **All available information**.
-3. Choose **Download to device** with **Date range: All time**, **Format: JSON** and **Media quality: Low**.
+3. Choose **Download to device** with **Date range: All time**, **Format: JSON** and **Media quality: Medium** or higher (preferably not Low).
 4. When Meta emails you, download the zip and drop it on the page. You don't need to unzip it, and split exports (several zips) work too.
 
 The recap shows last calendar year by default. You can switch to any other year in your export.

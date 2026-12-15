@@ -77,7 +77,7 @@
         <ol>
           <li>In the Instagram app, open your profile, then <b>Menu → Accounts Center → Your information and permissions → Download your information</b>.</li>
           <li>Choose <b>Download or transfer information</b>, pick your Instagram account, then <b>All available information</b> (or just the parts you want).</li>
-          <li>Choose <b>Download to device</b>. Set <b>Date range: All time</b>, <b>Format: JSON</b> (HTML won’t work) and <b>Media quality: Low</b> to keep it small.</li>
+          <li>Choose <b>Download to device</b>. Set <b>Date range: All time</b>, <b>Format: JSON</b> (HTML won’t work) and <b>Media quality: Medium</b> or higher.</li>
           <li>Meta emails you when it’s ready, which can take a few hours or more. Download the zip and drop it here. You don’t need to unzip it.</li>
         </ol>
       </div>
